@@ -59,11 +59,7 @@ projects={
 		'game/server',
 		'gameui',
 		'inputsystem',
-		'ivp/havana',
-		'ivp/havana/havok/hk_base',
-		'ivp/havana/havok/hk_math',
-		'ivp/ivp_compact_builder',
-		'ivp/ivp_physics',
+		'vphysics_jolt',
 		'launcher',
 		'launcher_main',
 		'materialsystem',
@@ -88,7 +84,6 @@ projects={
 		'vgui2/vgui_surfacelib',
 		'vguimatsurface',
 		'video',
-		'vphysics',
 		'vpklib',
 		'vstdlib',
 		'vtf',
@@ -124,11 +119,7 @@ projects={
 		'dmxloader',
 		'engine',
 		'game/server',
-		'ivp/havana',
-		'ivp/havana/havok/hk_base',
-		'ivp/havana/havok/hk_math',
-		'ivp/ivp_compact_builder',
-		'ivp/ivp_physics',
+		'vphysics_jolt',
 		'materialsystem',
 		'mathlib',
 		'particles',
@@ -142,7 +133,6 @@ projects={
 		'tier2',
 		'tier3',
 		'vgui2/vgui_controls',
-		'vphysics',
 		'vpklib',
 		'vstdlib',
 		'vtf',
@@ -181,6 +171,7 @@ def define_platform(conf):
 	conf.env.DEDICATED = conf.options.DEDICATED
 	conf.env.TESTS = conf.options.TESTS
 	conf.env.TOGLES = conf.options.TOGLES
+	conf.env.DXVK = conf.options.DXVK
 	conf.env.GL = conf.options.GL and not conf.options.TESTS and not conf.options.DEDICATED
 	conf.env.OPUS = conf.options.OPUS
 
@@ -206,6 +197,24 @@ def define_platform(conf):
 
 	if conf.options.TOGLES:
 		conf.env.append_unique('DEFINES', ['TOGLES'])
+
+	if conf.options.DXVK:
+		conf.env.append_unique('DEFINES', ['DXVK_NATIVE', 'DXVK_USE_ENGINE_WINDOWS_TYPES'])
+
+		# DXVK native provides the Windows / D3D9 compatibility headers.
+		_dxvk_root = os.path.abspath('dxvk-native-1.9.2')
+		_dxvk_incs = [
+			'-I' + _dxvk_root + '/include',
+			'-I' + _dxvk_root + '/include/native',
+			'-I' + _dxvk_root + '/include/native/windows',
+			'-I' + _dxvk_root + '/include/native/directx',
+		]
+		conf.env.append_unique('CFLAGS', _dxvk_incs)
+		conf.env.append_unique('CXXFLAGS', _dxvk_incs)
+
+		# Prebuilt DXVK native D3D9 implementation.
+		conf.env.LIB_DXVK_D3D9 = ['dxvk_d3d9']
+		conf.env.LIBPATH_DXVK_D3D9 = [os.path.abspath('lib/android/aarch64')]
 
 	if conf.options.TESTS:
 		conf.define('UNITTESTS', 1)
@@ -315,6 +324,9 @@ def options(opt):
 
 	grp.add_option('--togles', action = 'store_true', dest = 'TOGLES', default = False,
 		help = 'build engine with ToGLES [default: %default]')
+
+	grp.add_option('--dxvk', action = 'store_true', dest = 'DXVK', default = False,
+		help = 'build engine with DXVK native (D3D9 -> Vulkan), no togl [default: %default]')
 
 	# TODO(nillerusr): add wscript for opus building
 	grp.add_option('--enable-opus', action = 'store_true', dest = 'OPUS', default = False,
@@ -461,7 +473,9 @@ def configure(conf):
 
 	define_platform(conf)
 
-	if conf.env.TOGLES:
+	if conf.env.DXVK:
+		pass # DXVK replaces togl/togles entirely
+	elif conf.env.TOGLES:
 		projects['game'] += ['togles']
 	elif conf.env.GL:
 		projects['game'] += ['togl']
@@ -644,7 +658,9 @@ def build(bld):
 	elif bld.env.DEDICATED:
 		bld.add_subproject(projects['dedicated'])
 	else:
-		if bld.env.TOGLES:
+		if bld.env.DXVK:
+			pass # DXVK is a prebuilt library linked in, not a waf project
+		elif bld.env.TOGLES:
 			projects['game'] += ['togles']
 		elif bld.env.GL:
 			projects['game'] += ['togl']

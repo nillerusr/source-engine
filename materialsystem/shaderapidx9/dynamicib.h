@@ -168,7 +168,7 @@ private :
 	void Create( IDirect3DDevice9 *pD3D );
 	inline void ReallyUnlock( int unlockBytes )
 	{
-		#if DX_TO_GL_ABSTRACTION
+		#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 			// Knowing how much data was actually written is critical for performance under OpenGL.
 			m_pIB->UnlockActualSize( unlockBytes );
 		#else
@@ -925,7 +925,7 @@ inline void CIndexBuffer::Unlock( int numIndices )
 	}
 	else 
 	{
-#if DX_TO_GL_ABSTRACTION
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 		// Knowing how much data was actually written is critical for performance under OpenGL.
 		// Important notes: numIndices indicates how much we could move the current position. For dynamic buffer, it should indicate the # of actually written indices, for static buffers it's typically 0.
 		// If it's a dynamic buffer (where we actually care about perf), assume the caller isn't lying about numIndices, otherwise just assume they wrote the entire thing.

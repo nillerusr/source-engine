@@ -1107,7 +1107,7 @@ void CMatRenderContext::OnReleaseShaderObjects()
 	m_pBoundMorph = NULL;
 }
 
-#ifdef DX_TO_GL_ABSTRACTION
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 void CMatRenderContext::DoStartupShaderPreloading( void )
 {
 	g_pShaderDevice->DoStartupShaderPreloading();

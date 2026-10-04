@@ -196,7 +196,7 @@ private:
 	void Create( IDirect3DDevice9 *pD3D );
 	inline void ReallyUnlock( int unlockBytes )
 	{
-		#if DX_TO_GL_ABSTRACTION
+		#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 			// Knowing how much data was actually written is critical for performance under OpenGL.
 			m_pVB->UnlockActualSize( unlockBytes );
 		#else
@@ -979,7 +979,7 @@ inline void CVertexBuffer::Unlock( int numVerts )
 	}
 	else
 	{
-		#if DX_TO_GL_ABSTRACTION
+		#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 			Assert( numVerts <= (int)m_nLockCount );
 			int unlockBytes = ( m_bDynamic ? nBufferSize : ( m_nLockCount * m_VertexSize ) );
 		#else

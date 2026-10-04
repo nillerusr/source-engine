@@ -75,6 +75,37 @@ ConVar cl_screenshotusertag( "cl_screenshotusertag", "", FCVAR_HIDDEN, "User to 
 ConVar cl_screenshotlocation( "cl_screenshotlocation", "", FCVAR_HIDDEN, "Location to tag the screenshot with" );
 
 //-----------------------------------------------------------------------------
+// Returns the native render/output size. On mobile the adapter's mode list
+// isn't reliable and the stored video config can be stuck at 640x480, so ask
+// every source we have and take the largest.
+//-----------------------------------------------------------------------------
+static void GetNativeRenderSize( int &nWidth, int &nHeight )
+{
+    nWidth  = 0;
+    nHeight = 0;
+
+    if ( game )
+    {
+        int nDesktopW = 0, nDesktopH = 0, nRefresh = 0;
+        game->GetDesktopInfo( nDesktopW, nDesktopH, nRefresh );
+        nWidth  = nDesktopW;
+        nHeight = nDesktopH;
+    }
+
+    if ( g_pLauncherMgr )
+    {
+        uint nLauncherW = 0, nLauncherH = 0, nLauncherRefresh = 0;
+        g_pLauncherMgr->GetNativeDisplayInfo( -1, nLauncherW, nLauncherH, nLauncherRefresh );
+
+        if ( ( int )nLauncherW > nWidth )
+        {
+            nWidth  = ( int )nLauncherW;
+            nHeight = ( int )nLauncherH;
+        }
+    }
+}
+
+//-----------------------------------------------------------------------------
 // HDRFIXME: move this somewhere else.
 //-----------------------------------------------------------------------------
 static void PFMWrite( float *pFloatImage, const char *pFilename, int width, int height )
@@ -609,6 +640,27 @@ bool CVideoMode_Common::CreateGameWindow( int nWidth, int nHeight, bool bWindowe
 		m_nVROverrideY = bounds.nY;
 	}
 
+#if defined( ANDROID ) || defined( DXVK_NATIVE )
+	// The stored video config can end up at 640x480 (or 0x0) because the
+	// adapter's mode list is not usable on these platforms. The window/SDL
+	// surface is always the native display size, so render at that size
+	// instead of silently upscaling a 640x480 back buffer across the screen.
+	if ( !bWindowed )
+	{
+		int nNativeWidth = 0, nNativeHeight = 0;
+		GetNativeRenderSize( nNativeWidth, nNativeHeight );
+
+		Msg( "VideoMode: requested %dx%d, native display %dx%d\n",
+			nWidth, nHeight, nNativeWidth, nNativeHeight );
+
+		if ( nNativeWidth >= 640 && nNativeHeight >= 480 )
+		{
+			nWidth  = nNativeWidth;
+			nHeight = nNativeHeight;
+		}
+	}
+#endif
+
 	// This allows you to have a window of any size.
     // Requires you to set both width and height for the window and
     // that you start in windowed mode
@@ -983,7 +1035,7 @@ void CVideoMode_Common::DrawStartupGraphic()
 		}
 	}
 
-#ifdef DX_TO_GL_ABSTRACTION
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 	g_pMaterialSystem->DoStartupShaderPreloading();
 #endif
 
@@ -1120,8 +1172,10 @@ void CVideoMode_Common::DrawNullBackground( void *hHDC, int w, int h )
 #ifndef _WIN32
 
 typedef unsigned char BYTE;
+#if !defined( DXVK_NATIVE )
 typedef signed long LONG;
 typedef unsigned long ULONG;
+#endif
 
 typedef char * LPSTR;
 
@@ -2369,6 +2423,39 @@ bool CVideoMode_MaterialSystem::Init( )
         if ( ++m_nNumModes >= MAX_MODE_LIST )
             break;
     }
+
+#if defined( ANDROID ) || defined( DXVK_NATIVE )
+    // Mobile backends (SDL/DXVK native) only advertise a single display mode,
+    // and the reported pixel format can disagree with the adapter format used
+    // by the D3D9 mode enumerator. When that happens the adapter returns zero
+    // modes and FindVideoMode() silently falls back to DefaultVideoMode()
+    // (640x480), which is then stretched across the whole screen. Always make
+    // the native desktop resolution selectable so this can't happen.
+    int nNativeWidth = 0, nNativeHeight = 0;
+    GetNativeRenderSize( nNativeWidth, nNativeHeight );
+
+    if ( nNativeWidth >= 640 && nNativeHeight >= 480 )
+    {
+        bool bHasDesktopMode = false;
+        for ( int i = 0; i < m_nNumModes; i++ )
+        {
+            if ( m_rgModeList[i].width == nNativeWidth && m_rgModeList[i].height == nNativeHeight )
+            {
+                bHasDesktopMode = true;
+                break;
+            }
+        }
+
+        if ( !bHasDesktopMode && m_nNumModes < MAX_MODE_LIST )
+        {
+            m_rgModeList[m_nNumModes].width       = nNativeWidth;
+            m_rgModeList[m_nNumModes].height      = nNativeHeight;
+            m_rgModeList[m_nNumModes].bpp         = bitsperpixel;
+            m_rgModeList[m_nNumModes].refreshRate = nDesktopRefresh;
+            ++m_nNumModes;
+        }
+    }
+#endif
 
     // Sort modes for easy searching later
     if ( m_nNumModes > 1 )

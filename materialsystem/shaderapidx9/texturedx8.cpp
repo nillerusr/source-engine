@@ -218,7 +218,7 @@ IDirect3DBaseTexture* CreateD3DTexture( int width, int height, int nDepth,
 		usage |= D3DUSAGE_AUTOGENMIPMAP;
 	}
 
-#ifdef DX_TO_GL_ABSTRACTION
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 	{
 		if (bSRGB)
 		{
@@ -238,7 +238,7 @@ IDirect3DBaseTexture* CreateD3DTexture( int width, int height, int nDepth,
 				pool, 
 				&pD3DCubeTexture,
 				NULL
-	#if defined( DX_TO_GL_ABSTRACTION )			
+	#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )			
 				, debugLabel					// tex create funcs take extra arg for debug name on GL
 	#endif
 				   );
@@ -260,7 +260,7 @@ IDirect3DBaseTexture* CreateD3DTexture( int width, int height, int nDepth,
 				pool, 
 				&pD3DVolumeTexture,
 				NULL
-	#if defined( DX_TO_GL_ABSTRACTION )			
+	#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )			
 				, debugLabel					// tex create funcs take extra arg for debug name on GL
 	#endif
 				  );
@@ -298,7 +298,7 @@ IDirect3DBaseTexture* CreateD3DTexture( int width, int height, int nDepth,
 				pool,
 				&pD3DTexture,
 				NULL
-	#if defined( DX_TO_GL_ABSTRACTION )			
+	#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )			
 				, debugLabel					// tex create funcs take extra arg for debug name on GL
 	#endif
 				 );

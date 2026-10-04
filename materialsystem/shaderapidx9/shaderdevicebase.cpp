@@ -72,7 +72,7 @@ static void InitShaderAPICVars( )
 //-----------------------------------------------------------------------------
 // Read dx support levels
 //-----------------------------------------------------------------------------
-#if defined( DX_TO_GL_ABSTRACTION )
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 	#if defined( OSX )
 		// OSX
 		#define SUPPORT_CFG_FILE "dxsupport_mac.cfg"

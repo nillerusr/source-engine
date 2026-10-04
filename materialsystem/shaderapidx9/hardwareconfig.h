@@ -38,7 +38,7 @@ struct ShaderDeviceInfo_t;
 //-----------------------------------------------------------------------------
 enum
 {
-#if defined( DX_TO_GL_ABSTRACTION )
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 	MAXUSERCLIPPLANES = 2,
 #else
 	MAXUSERCLIPPLANES = 6,

@@ -348,7 +348,7 @@ static inline void SetTextureStageState( int stage, D3DTEXTURESTAGESTATETYPE sta
 		}													\
 	}
 
-#ifdef DX_TO_GL_ABSTRACTION
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 	#define SetRenderStateConstMacro( state, val ) { if ( state != D3DRS_NOTSUPPORTED ) Dx9Device()->SetRenderStateConstInline( state, val ); }
 #else
 	#define SetRenderStateConstMacro( state, val ) SetRenderState( state, val )
@@ -440,7 +440,7 @@ void ApplyFetch4Enable( const ShadowState_t& shaderState, int stage )
 	UPDATE_BOARD_SAMPLER_STATE( ATISAMP_FETCH4, Fetch4Enable, stage );
 }																	
 
-#ifdef DX_TO_GL_ABSTRACTION
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 void ApplyShadowFilterEnable( const ShadowState_t& shaderState, int stage )
 {
 	SetSamplerState( stage, D3DSAMP_SHADOWFILTER, shaderState.m_SamplerState[stage].m_ShadowFilterEnable );
@@ -970,7 +970,7 @@ ApplyStateFunc_t s_pTextureFunctionTable[] =
 	ApplyTexCoordIndex,
 	ApplySRGBReadEnable,
 	ApplyFetch4Enable,
-#ifdef DX_TO_GL_ABSTRACTION
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 	ApplyShadowFilterEnable,
 #endif
 	// Fixed function states
@@ -1132,7 +1132,7 @@ int CTransitionTable::CreateNormalTransitions( const ShadowState_t& fromState, c
 	{
 		ADD_SAMPLER_STATE_TRANSITION( i, SRGBReadEnable );
 		ADD_SAMPLER_STATE_TRANSITION( i, Fetch4Enable );
-#ifdef DX_TO_GL_ABSTRACTION
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 		ADD_SAMPLER_STATE_TRANSITION( i, ShadowFilterEnable );
 #endif
 	}
@@ -1293,7 +1293,7 @@ bool CTransitionTable::TestShadowState( const ShadowState_t& state, const Shadow
 	{
 		PERFORM_SAMPLER_STATE_TRANSITION( state, i, SRGBReadEnable );
 		PERFORM_SAMPLER_STATE_TRANSITION( state, i, Fetch4Enable );
-#ifdef DX_TO_GL_ABSTRACTION
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 		PERFORM_SAMPLER_STATE_TRANSITION( state, i, ShadowFilterEnable );
 #endif
 	}
@@ -1712,7 +1712,7 @@ void CTransitionTable::UseDefaultState( )
 			SetSamplerState( i, ATISAMP_FETCH4, SamplerState(i).m_Fetch4Enable ? ATI_FETCH4_ENABLE : ATI_FETCH4_DISABLE );
 		}
 		
-#ifdef DX_TO_GL_ABSTRACTION
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 		SetSamplerState( i, D3DSAMP_SHADOWFILTER, SamplerState(i).m_ShadowFilterEnable );
 #endif
 	}

@@ -1,0 +1,23 @@
+[binaries]
+c = '/data/user/0/com.termux/files/home/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-arm64/bin/clang'
+cpp = '/data/user/0/com.termux/files/home/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-arm64/bin/clang++'
+ar = '/data/user/0/com.termux/files/home/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-arm64/bin/llvm-ar'
+strip = '/data/user/0/com.termux/files/home/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-arm64/bin/llvm-strip'
+ranlib = '/data/user/0/com.termux/files/home/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-arm64/bin/llvm-ranlib'
+pkg-config = '/data/data/com.termux/files/usr/bin/pkg-config'
+
+[host_machine]
+system = 'linux'
+cpu_family = 'aarch64'
+cpu = 'aarch64'
+endian = 'little'
+
+[properties]
+needs_exe_wrapper = true
+pkg_config_path = '/data/user/0/com.termux/files/home/source-engine/dxvk-3.1.1/android-pkgconfig'
+
+[built-in options]
+c_args = ['--target=aarch64-linux-android34', '--sysroot=/data/user/0/com.termux/files/home/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-arm64/sysroot', '-I/data/data/com.termux/files/home/source-engine/dxvk-3.1.1/sdl2inc', '-I/data/data/com.termux/files/home/source-engine/dxvk-3.1.1/sdl2inc/SDL2']
+cpp_args = ['--target=aarch64-linux-android34', '--sysroot=/data/user/0/com.termux/files/home/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-arm64/sysroot', '-I/data/data/com.termux/files/home/source-engine/dxvk-3.1.1/sdl2inc', '-I/data/data/com.termux/files/home/source-engine/dxvk-3.1.1/sdl2inc/SDL2']
+c_link_args = ['--target=aarch64-linux-android34', '--sysroot=/data/user/0/com.termux/files/home/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-arm64/sysroot', '-L/data/data/com.termux/files/home/source-engine/lib/android/aarch64', '-fuse-ld=lld']
+cpp_link_args = ['--target=aarch64-linux-android34', '--sysroot=/data/user/0/com.termux/files/home/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-arm64/sysroot', '-L/data/data/com.termux/files/home/source-engine/lib/android/aarch64', '-fuse-ld=lld', '-stdlib=libc++']

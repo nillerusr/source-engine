@@ -32,7 +32,7 @@ This project is using waf buildsystem. If you have waf-related questions look ht
 
 # Current tasks
 - Rewrite materialsystem for OpenGL render
-- dxvk-native support
+- dxvk 3.1.1 (native) support
 - Elbrus port
 - Bink audio support( for video_bink )
 

@@ -644,7 +644,7 @@ void CHardwareConfig::SetupHardwareCaps( int nDXLevel, const HardwareCaps_t &act
 	memcpy( &m_UnOverriddenCaps, &actualCaps, sizeof(HardwareCaps_t) );
 
 	// Don't bother with fallbacks for DX10 or consoles
-#ifdef DX_TO_GL_ABSTRACTION
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 	if ( nDXLevel >= 100 )
 #else
 	if ( !( IsPC() || IsPosix() ) || ( nDXLevel >= 100 ) )
@@ -850,7 +850,7 @@ bool CHardwareConfig::SupportsShaderModel_3_0() const
 int CHardwareConfig::GetShadowFilterMode() const
 {
 
-#ifdef DX_TO_GL_ABSTRACTION
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 	if ( !m_Caps.m_bSupportsShadowDepthTextures )
 		return 0;
 #else	
@@ -1240,6 +1240,20 @@ int CHardwareConfig::GetMaxVertexTextureDimension() const
 
 HDRType_t CHardwareConfig::GetHDRType() const
 {
+#if defined( DXVK_NATIVE )
+	// DXVK native's D3D9 backend currently mis-handles the HDR (integer and
+	// float) render target paths, swapping the red and blue channels on screen.
+	// Force LDR output until that is fixed, regardless of mat_hdr_level.
+	static bool s_bLoggedHdrForce = false;
+	if ( !s_bLoggedHdrForce )
+	{
+		s_bLoggedHdrForce = true;
+		Msg( "DXVK_NATIVE: GetHDRType() forced to HDR_TYPE_NONE (mat_hdr_level=%d, caps m_HDRType=%d)\n",
+			mat_hdr_level.GetInt(), ( int )m_Caps.m_HDRType );
+	}
+	return HDR_TYPE_NONE;
+#endif
+
 	bool enabled = (mat_hdr_level.GetInt() >= 2) && GetHDREnabled();
 	int dxlev = GetDXSupportLevel();
 	int dxsupp = dxlev >= 90;

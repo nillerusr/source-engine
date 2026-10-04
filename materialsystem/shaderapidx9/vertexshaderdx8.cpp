@@ -157,7 +157,7 @@ static FILE *GetDebugFileHandle( void )
 }
 #endif // PROFILE_SHADER_CREATE
 
-#ifdef DX_TO_GL_ABSTRACTION
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 	// mat_autoload_glshaders instructs the engine to load a cached shader table at startup
 	// it will try for glshaders.cfg first, then fall back to glbaseshaders.cfg if not found
 	// mat_autosave_glshaders instructs the engine to save out the shader table at key points
@@ -304,7 +304,7 @@ static HardwareShader_t CreateD3DVertexShader( DWORD *pByteCode, int numBytes, c
 	// Compute the vertex specification
 	HardwareShader_t hShader;
 
-	#ifdef DX_TO_GL_ABSTRACTION	
+	#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )	
 		HRESULT hr = Dx9Device()->CreateVertexShader( pByteCode, (IDirect3DVertexShader9 **)&hShader, pShaderName, debugLabel );
 	#else
 		if ( IsEmulatingGL() )
@@ -314,7 +314,7 @@ static HardwareShader_t CreateD3DVertexShader( DWORD *pByteCode, int numBytes, c
 			Assert ( D3DSHADER_VERSION_MAJOR( dwVersion ) == 2 );
 		}
 
-	#if defined(_X360) || !defined(DX_TO_GL_ABSTRACTION)
+	#if defined( _X360 ) || !defined( DX_TO_GL_ABSTRACTION ) || defined( DXVK_NATIVE )
 		HRESULT hr = Dx9Device()->CreateVertexShader( pByteCode, (IDirect3DVertexShader9 **)&hShader );
 	#else
 		HRESULT hr = Dx9Device()->CreateVertexShader( pByteCode, (IDirect3DVertexShader9 **)&hShader, pShaderName );
@@ -422,7 +422,7 @@ static HardwareShader_t CreateD3DPixelShader( DWORD *pByteCode, unsigned int nCe
 	}
 
 	HardwareShader_t shader;
-	#if defined( DX_TO_GL_ABSTRACTION ) 
+	#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE ) 
 		#if defined( OSX ) 
 			HRESULT hr = Dx9Device()->CreatePixelShader( pByteCode, ( IDirect3DPixelShader ** )&shader, pShaderName, debugLabel );
 		#else
@@ -435,7 +435,7 @@ static HardwareShader_t CreateD3DPixelShader( DWORD *pByteCode, unsigned int nCe
 			dwVersion = D3DXGetShaderVersion( pByteCode );
 			Assert ( D3DSHADER_VERSION_MAJOR( dwVersion ) == 2 );
 		}
-#if defined(_X360) || !defined(DX_TO_GL_ABSTRACTION)
+#if defined( _X360 ) || !defined( DX_TO_GL_ABSTRACTION ) || defined( DXVK_NATIVE )
 		HRESULT hr = Dx9Device()->CreatePixelShader( pByteCode, ( IDirect3DPixelShader ** )&shader );
 #else
 		HRESULT hr = Dx9Device()->CreatePixelShader( pByteCode, ( IDirect3DPixelShader ** )&shader, pShaderName );
@@ -583,7 +583,7 @@ public:
 	bool						CreateDynamicCombos_Ver4( void *pContext, uint8 *pComboBuffer );
 	bool						CreateDynamicCombos_Ver5( void *pContext, uint8 *pComboBuffer, char *debugLabel = NULL );
 
-#if defined( DX_TO_GL_ABSTRACTION )
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 	virtual void				DoStartupShaderPreloading();
 #endif
 
@@ -995,7 +995,7 @@ VertexShaderHandle_t CShaderManager::CreateVertexShader( IShaderBuffer* pShaderB
 	// Create the vertex shader
 	IDirect3DVertexShader9 *pVertexShader = NULL;
 
-#if defined(_X360) || !defined(DX_TO_GL_ABSTRACTION)
+#if defined( _X360 ) || !defined( DX_TO_GL_ABSTRACTION ) || defined( DXVK_NATIVE )
 	HRESULT hr = Dx9Device()->CreateVertexShader( (const DWORD*)pShaderBuffer->GetBits(), &pVertexShader );
 #else
 	HRESULT hr = Dx9Device()->CreateVertexShader( (const DWORD*)pShaderBuffer->GetBits(), &pVertexShader, NULL );
@@ -1030,7 +1030,7 @@ PixelShaderHandle_t CShaderManager::CreatePixelShader( IShaderBuffer* pShaderBuf
 {
 	// Create the vertex shader
 	IDirect3DPixelShader9 *pPixelShader = NULL;
-#if defined(_X360) || !defined(DX_TO_GL_ABSTRACTION)
+#if defined( _X360 ) || !defined( DX_TO_GL_ABSTRACTION ) || defined( DXVK_NATIVE )
 	HRESULT hr = Dx9Device()->CreatePixelShader( (const DWORD*)pShaderBuffer->GetBits(), &pPixelShader );
 #else
 	HRESULT hr = Dx9Device()->CreatePixelShader( (const DWORD*)pShaderBuffer->GetBits(), &pPixelShader, NULL );
@@ -1085,7 +1085,7 @@ void CShaderManager::CreateStaticShaders()
 		// GR - hack for illegal materials
 		const DWORD psIllegalMaterial[] =
 		{
-			#ifdef DX_TO_GL_ABSTRACTION
+			#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 				// Use a PS 2.0 binary shader on DX_TO_GL_ABSTRACTION
 				0xffff0200, 0x05000051, 0xa00f0000, 0x3f800000,
 				0x00000000, 0x3f800000, 0x3f800000, 0x02000001,
@@ -1097,7 +1097,7 @@ void CShaderManager::CreateStaticShaders()
 			#endif
 		};
 		// create default shader
-#if defined(_X360) || !defined(DX_TO_GL_ABSTRACTION)
+#if defined( _X360 ) || !defined( DX_TO_GL_ABSTRACTION ) || defined( DXVK_NATIVE )
 		Dx9Device()->CreatePixelShader( psIllegalMaterial, ( IDirect3DPixelShader9 ** )&s_pIllegalMaterialPS );
 #else
 		Dx9Device()->CreatePixelShader( psIllegalMaterial, ( IDirect3DPixelShader9 ** )&s_pIllegalMaterialPS, NULL );
@@ -2408,7 +2408,7 @@ bool CShaderManager::CreateDynamicCombos_Ver5( void *pContext, uint8 *pComboBuff
 					#endif
 #endif // 0
 
-#ifdef DX_TO_GL_ABSTRACTION
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 					// munge the debug label a bit to aid in decoding... catenate the iIndex on the end
 					char temp[1024];
 					sprintf(temp, "%s vs-combo %d", (debugLabel)?debugLabel:"none", iIndex );
@@ -2456,7 +2456,7 @@ bool CShaderManager::CreateDynamicCombos_Ver5( void *pContext, uint8 *pComboBuff
 					#endif
 #endif // 0
 
-#ifdef DX_TO_GL_ABSTRACTION
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 					// munge the debug label a bit to aid in decoding... catenate the iIndex on the end
 					char temp[1024];
 					sprintf(temp, "%s ps-combo %d", (debugLabel)?debugLabel:"", iIndex );
@@ -2887,7 +2887,7 @@ void CShaderManager::WarmShaderCache()
 			// If we found both shaders, do the link!
 			if ( ( vertexShader != m_VertexShaderDict.InvalidIndex() ) && ( pixelShader != m_PixelShaderDict.InvalidIndex() ) )
 			{
-	#ifdef DX_TO_GL_ABSTRACTION
+	#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 				//HardwareShader_t hardwareVertexShader = vshLookup.m_ShaderStaticCombos.m_pHardwareShaders[nVertexShaderDynamicIndex];
 				//HardwareShader_t hardwarePixelShader = pshLookup.m_ShaderStaticCombos.m_pHardwareShaders[nPixelShaderDynamicIndex];
 
@@ -2918,7 +2918,7 @@ void CShaderManager::WarmShaderCache()
 #endif
 //----------------------------------------------------------------------------------old code
 
-#ifdef DX_TO_GL_ABSTRACTION
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 // if shaders are changed in a way that requires the client-side cache to be invalidated,
 // increment this string - such changes include combo changes (skips, adding combos)
 const char *k_pszShaderCacheRootKey = "glshadercachev002";
@@ -2926,7 +2926,7 @@ const char *k_pszShaderCacheRootKey = "glshadercachev002";
 
 void	CShaderManager::SaveShaderCache( char *cacheName )
 {
-#ifdef DX_TO_GL_ABSTRACTION	// must ifdef, it uses calls which don't exist in the real DX9 interface
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )	// must ifdef, it uses calls which don't exist in the real DX9 interface
 
 	KeyValues *pProgramCache = new KeyValues( k_pszShaderCacheRootKey );
 
@@ -2976,7 +2976,7 @@ void	CShaderManager::SaveShaderCache( char *cacheName )
 
 bool	CShaderManager::LoadShaderCache( char *cacheName )
 {
-#ifdef DX_TO_GL_ABSTRACTION
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 	KeyValues *pProgramCache = new KeyValues( "" );
 	bool found = pProgramCache->LoadFromFile( g_pFullFileSystem, cacheName, "MOD" );
 
@@ -3219,7 +3219,7 @@ void CShaderManager::ClearVertexAndPixelShaderRefCounts()
 //-----------------------------------------------------------------------------
 void CShaderManager::PurgeUnusedVertexAndPixelShaders()
 {
-	#ifdef DX_TO_GL_ABSTRACTION
+	#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 		if (mat_autosave_glshaders.GetInt())
 		{
 			SaveShaderCache("glshaders.cfg");
@@ -3750,7 +3750,7 @@ CON_COMMAND( mat_shadercount, "display count of all shaders and reset that count
 	s_NumPixelShadersCreated = 0;
 }
 
-#if defined( DX_TO_GL_ABSTRACTION )
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 void	CShaderManager::DoStartupShaderPreloading()
 {
 #ifdef ANDROID // Too slow

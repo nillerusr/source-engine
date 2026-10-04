@@ -994,8 +994,11 @@ int CCollisionEvent::ShouldSolvePenetration( IPhysicsObject *pObj0, IPhysicsObje
 		{
 			DevMsg(2, "Solving ragdoll self penetration! %s (%s) (%d v %d)\n", pObj0->GetName(), pEntity0->GetDebugName(), pObj0->GetGameIndex(), pObj1->GetGameIndex() );
 			ragdoll_t *pRagdoll = Ragdoll_GetRagdoll( pEntity0 );
-			pRagdoll->pGroup->SolvePenetration( pObj0, pObj1 );
-			return false;
+			if ( pRagdoll && pRagdoll->pGroup )
+			{
+				pRagdoll->pGroup->SolvePenetration( pObj0, pObj1 );
+				return false;
+			}
 		}
 	}
 	penetrateevent_t &event = FindOrAddPenetrateEvent( pEntity0, pEntity1 );

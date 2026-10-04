@@ -1494,41 +1494,66 @@ int _V_UCS2ToUTF8( const ucs2 *pUCS2, char *pUTF8, int cubDestSizeInBytes )
 #ifdef _WIN32
 	// under win32 wchar_t == ucs2, sigh
 	int cchResult = WideCharToMultiByte( CP_UTF8, 0, pUCS2, -1, pUTF8, cubDestSizeInBytes, NULL, NULL );
-#elif defined(POSIX)
-	iconv_t conv_t = iconv_open( "UTF-8", "UCS-2LE" );
-	size_t cchResult = -1;
+#else
+	// Manual UTF-16LE -> UTF-8 conversion. We deliberately avoid iconv here:
+	// Android's bionic libc does not provide the "UCS-2LE" encoding, so
+	// iconv_open() fails and every localization key/value would end up empty
+	// (which makes the UI display raw "#GameUI_..." tokens instead of text).
+	int cchResult = 0;
 
-	// pUCS2 will be null-terminated so use that to work out the input
-	// buffer size. Note that we shouldn't assume iconv will stop when it
-	// finds a zero, and nLenUnicde should be given in bytes, so we multiply
-	// it by sizeof( ucs2 ) at the end.
-	size_t nLenUnicde = 0;
-	while ( pUCS2[nLenUnicde] )
+	if ( pUTF8 && pUCS2 && cubDestSizeInBytes > 1 )
 	{
-		++nLenUnicde;
-	}
-	nLenUnicde *= sizeof( ucs2 );
+		int nMax = cubDestSizeInBytes - 1;
 
-	// Calculate number of bytes we want iconv to write, leaving space
-	// for the null-terminator
-	size_t nMaxUTF8 = cubDestSizeInBytes - 1;
-	char *pIn = (char *)pUCS2;
-	char *pOut = (char *)pUTF8;
-	if ( conv_t > (void*)0 )
-	{
-		const size_t nBytesToWrite = nMaxUTF8;
-		cchResult = iconv( conv_t, &pIn, &nLenUnicde, &pOut, &nMaxUTF8 );
+		for ( int i = 0; pUCS2[i] != 0; ++i )
+		{
+			uint32_t cp = pUCS2[i];
 
-		// Calculate how many bytes were actually written and use that to
-		// null-terminate our output string.
-		const size_t nBytesWritten = nBytesToWrite - nMaxUTF8;
-		pUTF8[nBytesWritten] = 0;
+			if ( cp >= 0xD800u && cp <= 0xDBFFu &&
+			     pUCS2[i + 1] >= 0xDC00u && pUCS2[i + 1] <= 0xDFFFu )
+			{
+				cp = 0x10000u + ( ( cp - 0xD800u ) << 10 ) + ( pUCS2[i + 1] - 0xDC00u );
+				++i;
+			}
+			else if ( cp >= 0xD800u && cp <= 0xDFFFu )
+			{
+				cp = 0xFFFDu; // lone surrogate
+			}
 
-		iconv_close( conv_t );
-		if ( (int)cchResult < 0 )
-			cchResult = 0;
-		else
-			cchResult = nMaxUTF8;
+			char utf8[ 4 ];
+			int nBytes = 0;
+
+			if ( cp < 0x80u )
+			{
+				utf8[ nBytes++ ] = ( char )cp;
+			}
+			else if ( cp < 0x800u )
+			{
+				utf8[ nBytes++ ] = ( char )( 0xC0u | ( cp >> 6 ) );
+				utf8[ nBytes++ ] = ( char )( 0x80u | ( cp & 0x3F ) );
+			}
+			else if ( cp < 0x10000u )
+			{
+				utf8[ nBytes++ ] = ( char )( 0xE0u | ( cp >> 12 ) );
+				utf8[ nBytes++ ] = ( char )( 0x80u | ( ( cp >> 6 ) & 0x3F ) );
+				utf8[ nBytes++ ] = ( char )( 0x80u | ( cp & 0x3F ) );
+			}
+			else
+			{
+				utf8[ nBytes++ ] = ( char )( 0xF0u | ( cp >> 18 ) );
+				utf8[ nBytes++ ] = ( char )( 0x80u | ( ( cp >> 12 ) & 0x3F ) );
+				utf8[ nBytes++ ] = ( char )( 0x80u | ( ( cp >> 6 ) & 0x3F ) );
+				utf8[ nBytes++ ] = ( char )( 0x80u | ( cp & 0x3F ) );
+			}
+
+			if ( cchResult + nBytes > nMax )
+				break;
+
+			for ( int j = 0; j < nBytes; ++j )
+				pUTF8[ cchResult++ ] = utf8[ j ];
+		}
+
+		pUTF8[ cchResult ] = 0;
 	}
 #endif
 	pUTF8[cubDestSizeInBytes - 1] = 0;
@@ -1552,22 +1577,87 @@ int _V_UTF8ToUCS2( const char *pUTF8, int cubSrcInBytes, ucs2 *pUCS2, int cubDes
 #elif defined( _PS3 ) // bugbug JLB
 	int cchResult = 0;
 	Assert( 0 );
-#elif defined(POSIX)
-	iconv_t conv_t = iconv_open( "UCS-2LE", "UTF-8" );
-	size_t cchResult = -1;
-	size_t nLenUnicde = cubSrcInBytes;
-	size_t nMaxUTF8 = cubDestSizeInBytes;
-	char *pIn = (char *)pUTF8;
-	char *pOut = (char *)pUCS2;
-	if ( conv_t > (void*)0 )
-	{
-		cchResult = iconv( conv_t, &pIn, &nLenUnicde, &pOut, &nMaxUTF8 );
-		iconv_close( conv_t );
-		if ( (int)cchResult < 0 )
-			cchResult = 0;
-		else
-			cchResult = cubSrcInBytes;
+#else
+	// Manual UTF-8 -> UTF-16LE conversion. See the note in _V_UCS2ToUTF8:
+	// Android's bionic libc has no "UCS-2LE" iconv module.
+	int cchResult = 0;
 
+	if ( pUCS2 && pUTF8 && cubDestSizeInBytes >= ( int )sizeof( ucs2 ) )
+	{
+		int nMax = ( cubDestSizeInBytes / sizeof( ucs2 ) ) - 1;
+		int nIn  = cubSrcInBytes;
+
+		if ( nIn < 0 )
+		{
+			nIn = 0;
+			while ( pUTF8[ nIn ] )
+				++nIn;
+		}
+
+		const unsigned char *pIn = ( const unsigned char * )pUTF8;
+		int nPos = 0;
+
+		while ( nPos < nIn && pIn[ nPos ] != 0 && cchResult < nMax )
+		{
+			unsigned char c = pIn[ nPos++ ];
+			uint32_t cp = 0;
+			int nExtra = 0;
+
+			if ( c < 0x80 )
+			{
+				cp = c;
+			}
+			else if ( ( c & 0xE0 ) == 0xC0 )
+			{
+				cp = c & 0x1F;
+				nExtra = 1;
+			}
+			else if ( ( c & 0xF0 ) == 0xE0 )
+			{
+				cp = c & 0x0F;
+				nExtra = 2;
+			}
+			else if ( ( c & 0xF8 ) == 0xF0 )
+			{
+				cp = c & 0x07;
+				nExtra = 3;
+			}
+			else
+			{
+				cp = 0xFFFD;
+				nExtra = 0;
+			}
+
+			for ( int k = 0; k < nExtra; ++k )
+			{
+				if ( nPos >= nIn || ( pIn[ nPos ] & 0xC0 ) != 0x80 )
+				{
+					cp = 0xFFFD;
+					break;
+				}
+
+				cp = ( cp << 6 ) | ( pIn[ nPos++ ] & 0x3F );
+			}
+
+			if ( cp > 0x10FFFFu )
+				cp = 0xFFFDu;
+
+			if ( cp >= 0x10000u )
+			{
+				if ( cchResult + 2 > nMax )
+					break;
+
+				cp -= 0x10000u;
+				pUCS2[ cchResult++ ] = ( ucs2 )( 0xD800u + ( cp >> 10 ) );
+				pUCS2[ cchResult++ ] = ( ucs2 )( 0xDC00u + ( cp & 0x3FFu ) );
+			}
+			else
+			{
+				pUCS2[ cchResult++ ] = ( ucs2 )cp;
+			}
+		}
+
+		pUCS2[ cchResult ] = 0;
 	}
 #endif
 	pUCS2[ (cubDestSizeInBytes/sizeof(ucs2)) - 1] = 0;

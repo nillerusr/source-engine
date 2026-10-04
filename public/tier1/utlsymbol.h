@@ -51,6 +51,8 @@ public:
 	
 	// operator==
 	bool operator==( CUtlSymbol const& src ) const { return m_Id == src.m_Id; }
+	bool operator==( UtlSymId_t src ) const { return m_Id == src; }
+	bool operator!=( UtlSymId_t src ) const { return m_Id != src; }
 	bool operator==( const char* pStr ) const;
 	
 	// Is valid?

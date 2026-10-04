@@ -582,7 +582,7 @@ public:
 	virtual void							Printf( PRINTF_FORMAT_STRING const char *fmt, ... );
 	virtual float							Knob( char *knobname, float *setvalue=NULL );
 
-#ifdef DX_TO_GL_ABSTRACTION
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 	void									DoStartupShaderPreloading( void );
 #endif
 

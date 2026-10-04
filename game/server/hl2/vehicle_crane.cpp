@@ -610,7 +610,8 @@ void CPropCrane::DriveCrane( int iDriverButtons, int iButtonsPressed, float flNP
 			// Drop the magnet till it hits something
 			m_bDropping = true;
 			m_hCraneMagnet->ResetHasHitSomething();
-			m_hCraneTip->m_pSpring->SetSpringConstant( CRANE_SPRING_CONSTANT_LOWERING );
+			if ( m_hCraneTip->m_pSpring )
+				m_hCraneTip->m_pSpring->SetSpringConstant( CRANE_SPRING_CONSTANT_LOWERING );
 
 			m_ServerVehicle.PlaySound( VS_MISC1 );
 		}
@@ -677,7 +678,8 @@ void CPropCrane::RunCraneMovement( float flTime )
 		if ( m_hCraneMagnet->HasHitSomething() )
 		{
 			// We hit the ground, stop dropping
-			m_hCraneTip->m_pSpring->SetSpringConstant( CRANE_SPRING_CONSTANT_INITIAL_RAISING );
+			if ( m_hCraneTip->m_pSpring )
+				m_hCraneTip->m_pSpring->SetSpringConstant( CRANE_SPRING_CONSTANT_INITIAL_RAISING );
 			m_bDropping = false;
 			m_flNextDropAllowedTime = gpGlobals->curtime + 3.0;
 			m_flSlowRaiseTime = gpGlobals->curtime;
@@ -691,7 +693,8 @@ void CPropCrane::RunCraneMovement( float flTime )
 
 		flDelta = clamp( flDelta, 0, CRANE_SLOWRAISE_TIME );
 		float flCurrentSpringConstant = RemapVal( flDelta, 0, CRANE_SLOWRAISE_TIME, CRANE_SPRING_CONSTANT_INITIAL_RAISING, CRANE_SPRING_CONSTANT_HANGING );
-		m_hCraneTip->m_pSpring->SetSpringConstant( flCurrentSpringConstant );
+		if ( m_hCraneTip->m_pSpring )
+			m_hCraneTip->m_pSpring->SetSpringConstant( flCurrentSpringConstant );
 	}
 
 	// If we've moved in any way, update the tip

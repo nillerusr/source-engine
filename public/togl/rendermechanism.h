@@ -25,6 +25,38 @@
 
 #ifdef TOGLES
 #include "togles/rendermechanism.h"
+#elif defined(DXVK_NATIVE)
+
+//==========================================================================================
+// DXVK native path.
+// Real D3D9 is provided by DXVK (libdxvk_d3d9.so). Nothing from togl is used here.
+//==========================================================================================
+#ifndef RENDERMECHANISM_H
+#define RENDERMECHANISM_H
+
+#include "tier0/basetypes.h"
+#include "tier0/platform.h"
+
+// Keep the engine's own Windows type shims (HMODULE etc.) instead of DXVK's.
+#define DXVK_USE_ENGINE_WINDOWS_TYPES 1
+
+#include <windows.h>
+#include <d3d9.h>
+#include <d3d9types.h>
+
+#include "dxvk/dxvk_d3dx.h"
+
+typedef HWND VD3DHWND;
+
+#define GLMPRINTF(args)
+#define GLMPRINTSTR(args)
+#define GLMPRINTTEXT(args)
+
+// Implemented by the engine (SDL based), see materialsystem/shaderapidx9/dxvk_shim.cpp
+void toglGetClientRect( VD3DHWND hWnd, RECT *destRect );
+
+#endif // RENDERMECHANISM_H
+
 #else
 
 #ifndef RENDERMECHANISM_H

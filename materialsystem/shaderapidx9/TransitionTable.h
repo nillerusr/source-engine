@@ -64,7 +64,7 @@ enum TextureStateFunc_t
 	TEXTURE_STATE_TexCoordIndex = 0,
 	TEXTURE_STATE_SRGBReadEnable,
 	TEXTURE_STATE_Fetch4Enable,
-#ifdef DX_TO_GL_ABSTRACTION
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 	TEXTURE_STATE_ShadowFilterEnable,
 #endif	
 	// Fixed function states

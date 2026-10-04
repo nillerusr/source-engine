@@ -690,6 +690,20 @@ static void OverrideMaterialSystemConfigFromCommandLine( MaterialSystem_Config_t
 void OverrideMaterialSystemConfig( MaterialSystem_Config_t &config )
 {
 #ifndef DEDICATED
+#if defined( DXVK_NATIVE )
+	// DXVK native's D3D9 backend currently mis-translates the float HDR
+	// render target path: red and blue come out swapped on screen. Force LDR
+	// until that is fixed so the image has correct colours.
+	{
+		ConVarRef mat_hdr_level( "mat_hdr_level" );
+		if ( mat_hdr_level.IsValid() )
+		{
+			mat_hdr_level.SetValue( 0 );
+		}
+		config.SetFlag( MATSYS_VIDCFG_FLAGS_ENABLE_HDR, false );
+	}
+#endif
+
 	// enable/disable flashlight support based on mod (user can also set this explicitly)
 	// FIXME: this is only here because dxsupport_override.cfg is currently broken
 	ConVarRef mat_supportflashlight( "mat_supportflashlight" );
@@ -920,6 +934,27 @@ CON_COMMAND( mat_configcurrent, "show the current video control panel config for
 {
 	const MaterialSystem_Config_t &config = materials->GetCurrentConfigForVideoCard();
 	PrintMaterialSystemConfig( config );
+}
+
+CON_COMMAND( mat_renderer, "print the active rendering backend" )
+{
+#if defined( DXVK_NATIVE )
+	const char *pszBackend = "DXVK (Direct3D 9 -> Vulkan)";
+#elif defined( TOGLES )
+	const char *pszBackend = "ToGL ES (OpenGL ES)";
+#elif defined( DX_TO_GL_ABSTRACTION )
+	const char *pszBackend = "ToGL (OpenGL)";
+#else
+	const char *pszBackend = "Direct3D 9";
+#endif
+
+	Msg( "Renderer: %s\n", pszBackend );
+
+	if ( g_pMaterialSystemHardwareConfig )
+	{
+		Msg( "DirectX level: %d\n", g_pMaterialSystemHardwareConfig->GetDXSupportLevel() );
+		Msg( "HDR type: %d\n", (int)g_pMaterialSystemHardwareConfig->GetHDRType() );
+	}
 }
 
 #if !defined(SWDS) && !defined( _X360 )

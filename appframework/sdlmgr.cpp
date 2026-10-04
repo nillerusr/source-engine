@@ -1,3 +1,5 @@
+#include <EGL/egl.h>
+#include <EGL/eglext.h>
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
 // Purpose: An application framework  
@@ -7,6 +9,9 @@
 #ifdef USE_SDL
 #include "SDL.h"
 #include "SDL_opengl.h"
+#if defined( DXVK_NATIVE )
+#include "SDL_vulkan.h"
+#endif
 #endif
 
 #include "appframework/ilaunchermgr.h"
@@ -53,7 +58,7 @@ ConVar gl_finish( "gl_finish", "0" );
 ConVar sdl_double_click_size( "sdl_double_click_size", "2" );
 ConVar sdl_double_click_time( "sdl_double_click_time", "400" );
 
-#if defined( DX_TO_GL_ABSTRACTION )
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 COpenGLEntryPoints *gGL = NULL;
 #endif
 
@@ -162,7 +167,7 @@ class LinuxAppFuncLogger
 #endif
 
 
-#if defined( DX_TO_GL_ABSTRACTION )
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 void	CheckGLError( int line )
 {
 	SDLAPP_FUNC;
@@ -294,7 +299,7 @@ public:
 	virtual void RenderedSize( uint &width, uint &height, bool set );	// either set or retrieve rendered size value (from dxabstract)
 	virtual void DisplayedSize( uint &width, uint &height );			// query backbuffer size (window size whether FS or windowed)
 
-#if defined( DX_TO_GL_ABSTRACTION )
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 	virtual void GetDesiredPixelFormatAttribsAndRendererInfo( uint **ptrOut, uint *countOut, GLMRendererInfoFields *rendInfoOut );
 
 	virtual PseudoGLContextPtr	GetMainContext();
@@ -336,7 +341,7 @@ public:
 private:
 	void handleKeyInput( const SDL_Event &event );
 
-#if defined( DX_TO_GL_ABSTRACTION )
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 	SDL_GLContext m_GLContext;
 	GLuint m_readFBO;
 	GLMDisplayDB *m_displayDB;
@@ -518,7 +523,7 @@ InitReturnVal_t CSDLMgr::Init()
 		if (SDL_Init(SDL_INIT_VIDEO) == -1)
 			Error( "SDL_Init(SDL_INIT_VIDEO) failed: %s", SDL_GetError() );
 
-#if defined( DX_TO_GL_ABSTRACTION )
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 		if ( CommandLine()->FindParm( "-gl_debug" ) )
 		{
 			SDL_GL_SetAttribute( SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_DEBUG_FLAG );
@@ -532,6 +537,14 @@ InitReturnVal_t CSDLMgr::Init()
 			Error( "SDL_GL_LoadLibrary(NULL) failed: %s", SDL_GetError() );
 #endif
 	}
+
+#if defined( DXVK_NATIVE )
+	// DXVK creates its own Vulkan instance, but SDL must have loaded the
+	// Vulkan loader so that SDL_Vulkan_CreateSurface() can make the surface
+	// from our SDL_Window.
+	if ( SDL_Vulkan_LoadLibrary( NULL ) == -1 )
+		Error( "SDL_Vulkan_LoadLibrary failed: %s", SDL_GetError() );
+#endif
 
 	fprintf(stderr, "SDL video target is '%s'\n", SDL_GetCurrentVideoDriver());
 	Msg("SDL video target is '%s'\n", SDL_GetCurrentVideoDriver());
@@ -553,7 +566,7 @@ InitReturnVal_t CSDLMgr::Init()
 	m_keyModifiers = 0;
 	m_keyModifierMask = 0;
 	m_mouseButtons = 0;
-#if defined( DX_TO_GL_ABSTRACTION )
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 	m_GLContext = NULL;
 	m_readFBO = 0;
 	m_displayDB = NULL;
@@ -709,6 +722,7 @@ void CSDLMgr::Shutdown()
 {
 	SDLAPP_FUNC;
 
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 	if (gGL && m_readFBO)
 #ifdef TOGLES
 		gGL->glDeleteFramebuffers(1, &m_readFBO);
@@ -716,6 +730,7 @@ void CSDLMgr::Shutdown()
 		gGL->glDeleteFramebuffersEXT(1, &m_readFBO);
 #endif
 	m_readFBO = 0;
+#endif
 
 	if ( m_Window )
 	{
@@ -804,7 +819,7 @@ bool CSDLMgr::CreateHiddenGameWindow( const char *pTitle, int width, int height 
 	m_bFullScreen = false;
 	sdl_displayindex_fullscreen.SetValue( -1 );
 
-#if defined( DX_TO_GL_ABSTRACTION )
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 	// Set up GL context...
 	const int *attrib = m_pixelFormatAttribs;
 	for (int i = 0; i < m_pixelFormatAttribCount; i++, attrib += 2)
@@ -817,7 +832,10 @@ bool CSDLMgr::CreateHiddenGameWindow( const char *pTitle, int width, int height 
 	int x = SDL_WINDOWPOS_CENTERED;
 	int y = SDL_WINDOWPOS_CENTERED;
 	int flags = SDL_WINDOW_HIDDEN;
-#if defined( DX_TO_GL_ABSTRACTION )
+#if defined( DXVK_NATIVE )
+	// DXVK native creates its Vulkan swapchain from the SDL window directly.
+	flags |= SDL_WINDOW_VULKAN;
+#elif defined( DX_TO_GL_ABSTRACTION )
 	flags |= SDL_WINDOW_OPENGL;
 #endif
 	m_Window = SDL_CreateWindow( pTitle, x, y, width, height, flags );
@@ -848,7 +866,7 @@ bool CSDLMgr::CreateHiddenGameWindow( const char *pTitle, int width, int height 
 	}
 #endif
 
-#if defined( DX_TO_GL_ABSTRACTION )
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 	m_GLContext = SDL_GL_CreateContext(m_Window);
 	if (m_GLContext == NULL)
 		Error( "Failed to create GL context: %s", SDL_GetError() );
@@ -938,7 +956,7 @@ bool CSDLMgr::CreateHiddenGameWindow( const char *pTitle, int width, int height 
 	return true;
 }
 
-#if defined( DX_TO_GL_ABSTRACTION )
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 
 PseudoGLContextPtr	CSDLMgr::GetMainContext()
 {
@@ -1182,7 +1200,7 @@ void CSDLMgr::OnFrameRendered()
 	}
 }
 
-#if defined( DX_TO_GL_ABSTRACTION )
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 void CSDLMgr::ShowPixels( CShowPixelsParams *params )
 {
 	SDLAPP_FUNC;
@@ -1566,7 +1584,7 @@ void CSDLMgr::SizeWindow( int width, int tall )
 
 	SDL_SetWindowSize( m_Window, width, tall );
 
-#if defined( DX_TO_GL_ABSTRACTION )
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 	gGL->glViewport(0, 0, (GLsizei) width, (GLsizei) tall);
 	gGL->glScissor( 0,0, (GLsizei) width, (GLsizei) tall );
 #endif
@@ -2013,7 +2031,7 @@ void CSDLMgr::DecWindowRefCount()
 
 	if ( !m_nWindowRefCount )
 	{
-#if defined( DX_TO_GL_ABSTRACTION )
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 		if ( m_Window )
 		{
 			SDL_GL_MakeCurrent( m_Window, m_GLContext );
@@ -2168,7 +2186,7 @@ void CSDLMgr::SetGammaRamp( const uint16 *pRed, const uint16 *pGreen, const uint
 
 //===============================================================================
 
-#if defined( DX_TO_GL_ABSTRACTION )
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 void CSDLMgr::GetDesiredPixelFormatAttribsAndRendererInfo( uint **ptrOut, uint *countOut, GLMRendererInfoFields *rendInfoOut )
 {
 	SDLAPP_FUNC;

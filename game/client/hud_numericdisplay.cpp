@@ -81,6 +81,12 @@ void CHudNumericDisplay::SetShouldDisplaySecondaryValue(bool state)
 //-----------------------------------------------------------------------------
 void CHudNumericDisplay::SetLabelText(const wchar_t *text)
 {
+	if ( !text )
+	{
+		m_LabelText[0] = 0;
+		return;
+	}
+
 	wcsncpy(m_LabelText, text, sizeof(m_LabelText) / sizeof(wchar_t));
 	m_LabelText[(sizeof(m_LabelText) / sizeof(wchar_t)) - 1] = 0;
 }

@@ -1003,7 +1003,10 @@ void CRagdollProp::VPhysicsUpdate( IPhysicsObject *pPhysics )
 	}
 	else
 	{
-		if ( m_ragdoll.pGroup->IsInErrorState() )
+		// pGroup can be NULL if the ragdoll hasn't been fully created yet or
+		// is in the middle of a save/restore (ClientActive -> EndRestoreEntities
+		// calls us before the constraint group has been reconstructed).
+		if ( m_ragdoll.pGroup && m_ragdoll.pGroup->IsInErrorState() )
 		{
 			RagdollSolveSeparation( m_ragdoll, this );
 		}

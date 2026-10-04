@@ -118,6 +118,26 @@ IGameClientExports *GameClientExports()
 	return g_pGameClientExports;
 }
 
+static void AddMissingMenuLocalization( const char *token, const wchar_t *text )
+{
+	if ( g_pVGuiLocalize->Find( token ) )
+		return;
+
+	wchar_t value[128];
+	wcsncpy( value, text, ARRAYSIZE( value ) );
+	value[ARRAYSIZE( value ) - 1] = 0;
+	g_pVGuiLocalize->AddString( token, value, "android_fallback" );
+}
+
+static void AddMissingMenuLocalizations()
+{
+	AddMissingMenuLocalization( "GameUI_GameMenu_NewGame", L"New Game" );
+	AddMissingMenuLocalization( "GameUI_GameMenu_LoadGame", L"Load Game" );
+	AddMissingMenuLocalization( "GameUI_GameMenu_Achievements", L"Achievements" );
+	AddMissingMenuLocalization( "GameUI_GameMenu_Options", L"Options" );
+	AddMissingMenuLocalization( "GameUI_GameMenu_Quit", L"Quit" );
+}
+
 //-----------------------------------------------------------------------------
 // Purpose: singleton accessor
 //-----------------------------------------------------------------------------
@@ -178,6 +198,7 @@ void CGameUI::Initialize( CreateInterfaceFn factory )
 
 	// load localization file
 	g_pVGuiLocalize->AddFile( "Resource/gameui_%language%.txt", "GAME", true );
+	AddMissingMenuLocalizations();
 
 	// load mod info
 	ModInfo().LoadCurrentGameInfo();

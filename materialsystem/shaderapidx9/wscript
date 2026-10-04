@@ -56,6 +56,9 @@ def build(bld):
 	if bld.env.DEST_OS != 'win32':
 		source += ['winutils.cpp']
 
+	if bld.env.DXVK:
+		source += ['dxvk_shim.cpp', 'dxvk_d3dx.cpp']
+
 	includes = [
 		'.',
 		'../../public',
@@ -65,9 +68,24 @@ def build(bld):
 		'../'
 	] + bld.env.INCLUDES_SDL2
 
+	if bld.env.DXVK:
+		includes += [
+			'../../dxvk-3.1.1/include',
+			'../../dxvk-3.1.1/include/native',
+			'../../dxvk-3.1.1/include/native/windows',
+			'../../dxvk-3.1.1/include/native/directx'
+		]
+
 	defines = []
 
 	libs = ['tier0','tier1','tier2','vstdlib','togl','bitmap','mathlib']
+
+	linkflags = []
+
+	if bld.env.DXVK:
+		libs.remove('togl')
+		libs += ['SDL2']
+		linkflags += ['-L' + bld.srcnode.abspath() + '/lib/android/aarch64', '-ldxvk_d3d9']
 
 	if bld.env.DEST_OS == 'android':
 		libs += ['ANDROID_SUPPORT']
@@ -84,6 +102,7 @@ def build(bld):
 		includes = includes,
 		defines  = defines,
 		use      = libs,
+		linkflags = linkflags,
 		install_path = install_path,
 		subsystem = bld.env.MSVC_SUBSYSTEM,
 		idx      = bld.get_taskgen_count()

@@ -173,7 +173,12 @@
 	#endif
 
 	#define IsPosix() true
-	#define IsPlatformOpenGL() true
+	#if defined( DXVK_NATIVE )
+		// DXVK provides a real D3D9 implementation, do not treat it as the togl GL emulation layer.
+		#define IsPlatformOpenGL() false
+	#else
+		#define IsPlatformOpenGL() true
+	#endif
 #else
 	#error
 #endif

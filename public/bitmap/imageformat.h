@@ -108,7 +108,12 @@ enum ImageFormat
 	NUM_IMAGE_FORMATS
 };
 
-#if defined( POSIX  ) || defined( DX_TO_GL_ABSTRACTION )
+#if defined( DXVK_NATIVE )
+// DXVK provides the real, standard D3D9 format definitions. Use those instead of
+// the engine's togl-era partial enum so format values match D3D9 exactly.
+#include <windows.h>
+#include <d3d9types.h>
+#elif defined( POSIX  ) || defined( DX_TO_GL_ABSTRACTION )
 typedef enum _D3DFORMAT
 	{
 		D3DFMT_INDEX16,

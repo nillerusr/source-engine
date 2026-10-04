@@ -276,7 +276,7 @@ public:
 				{
 					float u = x * flInvWidth - 1.0f;
 					float oow = 1.0f / sqrt( 1.0f + u*u + v*v );
-#ifdef DX_TO_GL_ABSTRACTION
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 					float flX = (255.0f * 0.5 * (u*oow + 1.0f) + 0.5f);
 					float flY = (255.0f * 0.5 * (v*oow + 1.0f) + 0.5f);
 					float flZ = (255.0f * 0.5 * (oow + 1.0f) + 0.5f);
@@ -384,7 +384,7 @@ public:
 					float u = x * flInvWidth - 1.0f;
 					float oow = 1.0f / sqrt( 1.0f + u*u + v*v );
 
-#ifdef DX_TO_GL_ABSTRACTION
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 					float flX = (255.0f * 0.5 * (u*oow + 1.0f) + 0.5f);
 					float flY = (255.0f * 0.5 * (v*oow + 1.0f) + 0.5f);
 					float flZ = (255.0f * 0.5 * (oow + 1.0f) + 0.5f);

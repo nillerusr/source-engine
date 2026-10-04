@@ -175,6 +175,15 @@ void CRagdoll::RagdollBone( C_BaseEntity *ent, mstudiobone_t *pbones, int boneCo
 
 const Vector& CRagdoll::GetRagdollOrigin( )
 {
+	// Physics backends may fail to create one or more bodies (for example when
+	// a model has no valid vcollide data).  The legacy implementation assumed
+	// list[0] was always valid, which turns that backend failure into a hard
+	// null dereference on the client thread.
+	if ( m_ragdoll.listCount <= 0 || !m_ragdoll.list[0].pObject )
+	{
+		m_origin.Init();
+		return m_origin;
+	}
 	m_ragdoll.list[0].pObject->GetPosition( &m_origin, 0 );
 	return m_origin;
 }
@@ -187,6 +196,11 @@ void CRagdoll::GetRagdollBounds( Vector &theMins, Vector &theMaxs )
 
 void CRagdoll::VPhysicsUpdate( IPhysicsObject *pPhysics )
 {
+	if ( m_ragdoll.listCount <= 0 || !m_ragdoll.list[0].pObject )
+	{
+		m_allAsleep = true;
+		return;
+	}
 	if ( m_lastUpdate == gpGlobals->curtime )
 		return;
 	m_lastUpdate = gpGlobals->curtime;
@@ -206,7 +220,8 @@ void CRagdoll::VPhysicsUpdate( IPhysicsObject *pPhysics )
 		m_mins.Init(-m_radius,-m_radius,-m_radius);
 		m_maxs.Init(m_radius,m_radius,m_radius);
 
-		if ( m_ragdoll.pGroup->IsInErrorState() )
+		// pGroup can be NULL while a ragdoll is being created/restored.
+		if ( m_ragdoll.pGroup && m_ragdoll.pGroup->IsInErrorState() )
 		{
 			C_BaseEntity *pEntity = static_cast<C_BaseEntity *>(m_ragdoll.list[0].pObject->GetGameData());
 			RagdollSolveSeparation( m_ragdoll, pEntity );

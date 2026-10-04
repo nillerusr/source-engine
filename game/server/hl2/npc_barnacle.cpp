@@ -1517,9 +1517,12 @@ You can use this stanza to try to counterplace the constraint on the player's he
 	
 	// barnacle might let go if ragdoll is separated - so increase the separation checking a bit
 	constraint_groupparams_t params;
-	pRagdoll->pGroup->GetErrorParams( &params );
-	params.minErrorTicks = MIN( params.minErrorTicks, 5 );
-	pRagdoll->pGroup->SetErrorParams( params );
+	if ( pRagdoll->pGroup )
+	{
+		pRagdoll->pGroup->GetErrorParams( &params );
+		params.minErrorTicks = MIN( params.minErrorTicks, 5 );
+		pRagdoll->pGroup->SetErrorParams( params );
+	}
 
 	for ( int i = 0; i < pRagdoll->listCount; i++ )
 	{

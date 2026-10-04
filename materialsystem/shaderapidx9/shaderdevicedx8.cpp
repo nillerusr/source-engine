@@ -26,7 +26,7 @@
 #include "winutils.h"
 #include "tier0/vprof_telemetry.h"
 
-#if defined ( DX_TO_GL_ABSTRACTION )
+#if defined ( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 // Placed here so inlines placed in dxabstract.h can access gGL
 COpenGLEntryPoints *gGL = NULL;
 #endif
@@ -34,7 +34,7 @@ COpenGLEntryPoints *gGL = NULL;
 #define D3D_BATCH_PERF_ANALYSIS 0
 
 #if D3D_BATCH_PERF_ANALYSIS
-#if defined( DX_TO_GL_ABSTRACTION )
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 #error Cannot enable D3D_BATCH_PERF_ANALYSIS when using DX_TO_GL_ABSTRACTION, use GL_BATCH_PERF_ANALYSIS instead.
 #endif
 // Define this if you want all d3d9 interfaces hooked and run through the dx9hook.h shim interfaces. For profiling, etc.
@@ -143,7 +143,7 @@ bool CShaderDeviceMgrDx8::Connect( CreateInterfaceFn factory )
 	if ( !BaseClass::Connect( factory ) )
 		return false;
 
-#if defined ( DX_TO_GL_ABSTRACTION )
+#if defined ( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 	gGL = ToGLConnectLibraries( factory );
 #endif
 
@@ -251,7 +251,7 @@ void CShaderDeviceMgrDx8::Disconnect()
 		m_pD3D = 0;
 	}
 
-#if defined ( DX_TO_GL_ABSTRACTION )
+#if defined ( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 	ToGLDisconnectLibraries();
 #endif
 
@@ -354,7 +354,7 @@ void CShaderDeviceMgrDx8::InitAdapterInfo()
 //--------------------------------------------------------------------------------
 void CShaderDeviceMgrDx8::CheckBorderColorSupport( HardwareCaps_t *pCaps, int nAdapter )
 {
-#ifdef DX_TO_GL_ABSTRACTION
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 	if( true )
 #else
 	if( IsX360() )
@@ -490,7 +490,7 @@ void CShaderDeviceMgrDx8::CheckVendorDependentAlphaToCoverage( HardwareCaps_t *p
 	pCaps->m_bSupportsAlphaToCoverage = false;
 
 	// Bail out on OpenGL
-#ifdef DX_TO_GL_ABSTRACTION
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 	pCaps->m_bSupportsAlphaToCoverage	 = true;
 	pCaps->m_AlphaToCoverageEnableValue	 = TRUE;
 	pCaps->m_AlphaToCoverageDisableValue = FALSE;
@@ -561,7 +561,7 @@ void CShaderDeviceMgrDx8::CheckVendorDependentAlphaToCoverage( HardwareCaps_t *p
 
 ConVar mat_hdr_level( "mat_hdr_level", "2", FCVAR_ARCHIVE );
 ConVar mat_slopescaledepthbias_shadowmap( "mat_slopescaledepthbias_shadowmap", "16", FCVAR_CHEAT );
-#ifdef DX_TO_GL_ABSTRACTION
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 ConVar mat_depthbias_shadowmap(	"mat_depthbias_shadowmap", "40", FCVAR_CHEAT );
 #else
 ConVar mat_depthbias_shadowmap(	"mat_depthbias_shadowmap", "0.0005", FCVAR_CHEAT  );
@@ -890,7 +890,7 @@ bool CShaderDeviceMgrDx8::ComputeCapsFromD3D( HardwareCaps_t *pCaps, int nAdapte
 	pCaps->m_FakeSRGBWrite = false;
 	pCaps->m_CanDoSRGBReadFromRTs = true;
 	pCaps->m_bSupportsGLMixedSizeTargets = false;
-#ifdef DX_TO_GL_ABSTRACTION
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 	// using #if because we're referencing fields in the RHS which don't exist in Windows headers for the caps9 struct
 	pCaps->m_FakeSRGBWrite = caps.FakeSRGBWrite != 0;
 	pCaps->m_CanDoSRGBReadFromRTs = caps.CanDoSRGBReadFromRTs != 0;
@@ -1486,10 +1486,15 @@ int CShaderDeviceMgrDx8::GetVidMemBytes( int nAdapter ) const
 {
 #if defined( _X360 )
 	return 256*1024*1024;
-#elif defined (DX_TO_GL_ABSTRACTION)
+#elif defined (DX_TO_GL_ABSTRACTION) && !defined( DXVK_NATIVE )
 	D3DADAPTER_IDENTIFIER9 devIndentifier;
 	D3D()->GetAdapterIdentifier( nAdapter, D3DENUM_WHQL_LEVEL, &devIndentifier );
 	return devIndentifier.VideoMemory;
+#elif defined( DXVK_NATIVE )
+	// DXVK's D3DADAPTER_IDENTIFIER9 does not expose VideoMemory; report a
+	// conservative default so texture budgeting keeps working.
+	(void)nAdapter;
+	return 512 * 1024 * 1024;
 #else
 	// FIXME: This currently ignores the adapter
 	uint64 nBytes = ::GetVidMemBytes();
@@ -3601,7 +3606,7 @@ void CShaderDeviceDx8::DestroyPixelShader( PixelShaderHandle_t hShader )
 	ShaderManager()->DestroyPixelShader( hShader );
 }
 
-#ifdef DX_TO_GL_ABSTRACTION
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 void CShaderDeviceDx8::DoStartupShaderPreloading( void )
 {
 	ShaderManager()->DoStartupShaderPreloading();

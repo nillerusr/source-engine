@@ -374,7 +374,7 @@ void CShaderShadowDX8::Init( )
 		m_ShadowState.m_SamplerState[i].m_TextureEnable = false;
 		m_ShadowState.m_SamplerState[i].m_SRGBReadEnable = false;
 		m_ShadowState.m_SamplerState[i].m_Fetch4Enable = false;
-#ifdef DX_TO_GL_ABSTRACTION
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 		m_ShadowState.m_SamplerState[i].m_ShadowFilterEnable = false;
 #endif
 		// A *real* measure if the texture stage is being used.
@@ -879,7 +879,7 @@ void CShaderShadowDX8::EnableSRGBRead( Sampler_t sampler, bool bEnable )
 
 void CShaderShadowDX8::SetShadowDepthFiltering( Sampler_t stage )
 {
-#ifdef DX_TO_GL_ABSTRACTION
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 	if ( stage < m_pHardwareConfig->GetSamplerCount() )
 	{
 		m_ShadowState.m_SamplerState[stage].m_ShadowFilterEnable = true;
@@ -1082,7 +1082,7 @@ void CShaderShadowDX8::SetMorphFormat( MorphFormat_t flags )
 void CShaderShadowDX8::SetVertexShader( const char* pFileName, int nStaticVshIndex )
 {
 	char debugLabel[500] = "";
-#ifdef DX_TO_GL_ABSTRACTION
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 	Q_snprintf( debugLabel, sizeof(debugLabel), "vs-file %s vs-index %d", pFileName, nStaticVshIndex ); 
 #endif
 
@@ -1093,7 +1093,7 @@ void CShaderShadowDX8::SetVertexShader( const char* pFileName, int nStaticVshInd
 void CShaderShadowDX8::SetPixelShader( const char* pFileName, int nStaticPshIndex )
 {
 	char debugLabel[500] = "";
-#ifdef DX_TO_GL_ABSTRACTION
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 	Q_snprintf( debugLabel, sizeof(debugLabel), "ps-file %s ps-index %d", pFileName, nStaticPshIndex ); 
 #endif
 

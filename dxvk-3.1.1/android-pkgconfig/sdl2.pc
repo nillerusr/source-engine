@@ -1,0 +1,9 @@
+prefix=/data/data/com.termux/files/home/source-engine/dxvk-3.1.1
+includedir=${prefix}/sdl2inc
+libdir=/data/data/com.termux/files/home/source-engine/lib/android/aarch64
+
+Name: sdl2
+Description: Simple DirectMedia Layer
+Version: 2.0.17
+Cflags: -I${includedir}
+Libs: -L${libdir} -lSDL2

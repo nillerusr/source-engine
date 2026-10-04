@@ -3764,7 +3764,7 @@ void CModelRender::StaticPropColorMeshCallback( void *pContext, const void *pDat
 			pOut = meshBuilder.Specular();
 		}
 
-#ifdef DX_TO_GL_ABSTRACTION
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 		// OPENGL_SWAP_COLORS
 		for ( int i=0; i < (numVertexes * numLightingComponents ); i++ )
 		{

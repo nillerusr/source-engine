@@ -43,6 +43,10 @@ def build(bld):
 
 	libs = ['tier0','tier1','tier2','tier3','vstdlib','steam_api','appframework','SDL2','togl', 'UNWIND']
 
+	if bld.env.DXVK:
+		# DXVK replaces the togl GL context; the launcher does not use D3D9 directly.
+		libs.remove('togl')
+
 	if bld.env.DEST_OS == 'win32':
 		libs += ['USER32', 'OLE32', 'SHELL32']
 

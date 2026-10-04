@@ -147,7 +147,12 @@ typedef int BOOL;
 #endif
 
 typedef int qboolean;
+#if defined( DXVK_NATIVE )
+// D3D9's ULONG is 32-bit; match DXVK's ABI (LP64 makes unsigned long 64-bit).
+typedef unsigned int ULONG;
+#else
 typedef unsigned long ULONG;
+#endif
 typedef unsigned char BYTE;
 typedef unsigned char byte;
 typedef unsigned short word;

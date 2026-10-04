@@ -445,7 +445,7 @@ public:
 		Synchronize();
 		return m_pD3DDevice->CreateCubeTexture( EdgeLength, Levels, Usage, Format, Pool,
 												ppCubeTexture, pSharedHandle
-											#if defined( DX_TO_GL_ABSTRACTION )
+											#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 												,debugLabel
 											#endif
 											  );
@@ -468,7 +468,7 @@ public:
 		return m_pD3DDevice->CreateVolumeTexture( Width, Height, Depth, Levels,
 												  Usage, Format, Pool, ppVolumeTexture,
 												  pSharedHandle
-											#if defined( DX_TO_GL_ABSTRACTION )
+											#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 												,debugLabel
 											#endif
 												  );
@@ -501,7 +501,7 @@ public:
 		Synchronize();
 		return m_pD3DDevice->CreateTexture( Width, Height, Levels, Usage, 
 											Format, Pool, ppTexture, pSharedHandle
-											#if defined( DX_TO_GL_ABSTRACTION )
+											#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 												,debugLabel
 											#endif
 											);
@@ -726,7 +726,7 @@ public:
 		}
 		else
 		{
-#ifdef DX_TO_GL_ABSTRACTION
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 			DO_D3D( SetRenderStateInline( state, val ) );
 #else
 			DO_D3D( SetRenderState( state, val ) );
@@ -1278,7 +1278,7 @@ public:
 		)
 	{
 		Synchronize();
-		#ifdef DX_TO_GL_ABSTRACTION
+		#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 			return m_pD3DDevice->CreateVertexShader( pFunction, ppShader, pShaderName, debugLabel );
 		#else
 			return m_pD3DDevice->CreateVertexShader( pFunction, ppShader );
@@ -1293,7 +1293,7 @@ public:
 		)
 	{
 		Synchronize();
-		#ifdef DX_TO_GL_ABSTRACTION
+		#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 			return m_pD3DDevice->CreatePixelShader( pFunction, ppShader, pShaderName, debugLabel );
 		#else
 			return m_pD3DDevice->CreatePixelShader( pFunction, ppShader );
@@ -1455,7 +1455,7 @@ public:
 			DO_D3D( SetVertexShader( pShader ) );
 	}
 
-#ifdef DX_TO_GL_ABSTRACTION
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 	FORCEINLINE HRESULT LinkShaderPair( IDirect3DVertexShader9* vs, IDirect3DPixelShader9* ps )
 	{
 		Assert ( !ASyncMode() );
@@ -1546,7 +1546,7 @@ public:
 	}
 	
 
-#if defined( DX_TO_GL_ABSTRACTION )
+#if defined( DX_TO_GL_ABSTRACTION ) && !defined( DXVK_NATIVE )
 
 	void AcquireThreadOwnership( )
 	{
