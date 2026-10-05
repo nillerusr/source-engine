@@ -170,7 +170,13 @@ InitReturnVal_t CInputSystem::Init()
 	if( !m_bConsoleTextMode )
 		InitializeTouch();
 	
+	// SDL is also the native input backend on Android. Keep joystick setup
+	// enabled for every SDL target, including Android.
+#if defined( USE_SDL )
+	if ( !m_bConsoleTextMode )
+#else
 	if ( IsPC() && !m_bConsoleTextMode )
+#endif
 	{
 		InitializeJoysticks();
 		if ( m_bXController )
@@ -249,10 +255,14 @@ void CInputSystem::Shutdown()
 	}
 #endif
 	
+#if defined( USE_SDL )
+	ShutdownJoysticks();
+#else
 	if ( IsPC() )
 	{
 		ShutdownJoysticks();
 	}
+#endif
 
 	BaseClass::Shutdown();
 }

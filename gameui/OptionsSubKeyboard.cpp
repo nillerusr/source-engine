@@ -13,6 +13,8 @@
 #include <vgui_controls/Label.h>
 #include <vgui_controls/ListPanel.h>
 #include <vgui_controls/QueryBox.h>
+#include <vgui_controls/Frame.h>
+#include <vgui_controls/TextEntry.h>
 
 #include <vgui/Cursor.h>
 #include <vgui/IVGui.h>
@@ -37,6 +39,74 @@
 
 using namespace vgui;
 
+// A small, self-contained editor for bindings which are not present in
+// scripts/kb_act.lst.  This is intentionally created in code: Android builds
+// commonly ship without the desktop OptionsSubKeyboard.res file.
+class CCustomKeyBindingDialog : public vgui::Frame
+{
+	DECLARE_CLASS_SIMPLE( CCustomKeyBindingDialog, vgui::Frame );
+public:
+	CCustomKeyBindingDialog( COptionsSubKeyboard *owner )
+		: BaseClass( NULL, "CustomKeyBindingDialog" ), m_pOwner( owner )
+	{
+		SetTitle( "Custom key binding", true );
+		SetSize( 420, 190 );
+		SetDeleteSelfOnClose( true );
+		SetSizeable( false );
+
+		Label *pKeyLabel = new Label( this, "KeyLabel", "Key name (for example SPACE or MOUSE1)" );
+		m_pKey = new TextEntry( this, "KeyEntry" );
+		Label *pCommandLabel = new Label( this, "CommandLabel", "Command (for example +jump or impulse 100)" );
+		m_pCommand = new TextEntry( this, "CommandEntry" );
+		m_pOK = new Button( this, "OKButton", "Add" );
+		m_pCancel = new Button( this, "CancelButton", "Cancel" );
+		m_pOK->AddActionSignalTarget( this );
+		m_pCancel->AddActionSignalTarget( this );
+		m_pOK->SetCommand( "OK" );
+		m_pCancel->SetCommand( "Cancel" );
+
+		SetBounds( 0, 0, 420, 190 );
+		m_pKey->SetBounds( 12, 54, 396, 24 );
+		m_pCommand->SetBounds( 12, 108, 396, 24 );
+		m_pKey->SetMaximumCharCount( 63 );
+		m_pCommand->SetMaximumCharCount( 255 );
+		pKeyLabel->SetBounds( 12, 32, 396, 20 );
+		pCommandLabel->SetBounds( 12, 86, 396, 20 );
+		m_pOK->SetBounds( 236, 145, 80, 28 );
+		m_pCancel->SetBounds( 324, 145, 84, 28 );
+		MoveToCenterOfScreen();
+	}
+
+	virtual void OnCommand( const char *command )
+	{
+		if ( !stricmp( command, "OK" ) )
+		{
+			char key[64], binding[256];
+			m_pKey->GetText( key, sizeof( key ) );
+			m_pCommand->GetText( binding, sizeof( binding ) );
+			if ( key[0] && binding[0] )
+			{
+				m_pOwner->AddCustomBinding( key, binding );
+				Close();
+			}
+			return;
+		}
+		if ( !stricmp( command, "Cancel" ) )
+		{
+			Close();
+			return;
+		}
+		BaseClass::OnCommand( command );
+	}
+
+private:
+	COptionsSubKeyboard *m_pOwner;
+	vgui::TextEntry *m_pKey;
+	vgui::TextEntry *m_pCommand;
+	vgui::Button *m_pOK;
+	vgui::Button *m_pCancel;
+};
+
 
 //-----------------------------------------------------------------------------
 // Purpose: Constructor
@@ -44,6 +114,8 @@ using namespace vgui;
 COptionsSubKeyboard::COptionsSubKeyboard(vgui::Panel *parent) : PropertyPage(parent, NULL)
 {
 	memset( m_Bindings, 0, sizeof( m_Bindings ));
+	m_nCustomBindingSection = 1000;
+	m_bCustomBindingSectionAdded = false;
 
 	// create the key bindings list
 	CreateKeyBindingList();
@@ -54,11 +126,29 @@ COptionsSubKeyboard::COptionsSubKeyboard(vgui::Panel *parent) : PropertyPage(par
 	
 	m_pSetBindingButton = new Button(this, "ChangeKeyButton", "");
 	m_pClearBindingButton = new Button(this, "ClearKeyButton", "");
+	m_pAddBindingButton = new Button(this, "AddCustomKeyButton", "Add custom key");
+	m_pDeleteBindingButton = new Button(this, "DeleteCustomKeyButton", "Delete custom key");
+	m_pAddBindingButton->AddActionSignalTarget( this );
+	m_pDeleteBindingButton->AddActionSignalTarget( this );
+	m_pAddBindingButton->SetCommand( "AddCustomKey" );
+	m_pDeleteBindingButton->SetCommand( "DeleteCustomKey" );
 
 	LoadControlSettings("Resource/OptionsSubKeyboard.res");
 
 	m_pSetBindingButton->SetEnabled(false);
 	m_pClearBindingButton->SetEnabled(false);
+	m_pDeleteBindingButton->SetEnabled(false);
+}
+
+void COptionsSubKeyboard::PerformLayout()
+{
+	BaseClass::PerformLayout();
+	int wide, tall;
+	GetSize( wide, tall );
+	int y = MAX( 0, tall - 32 );
+	m_pKeyBindList->SetBounds( 8, 8, MAX( 0, wide - 16 ), MAX( 0, tall - 76 ) );
+	m_pAddBindingButton->SetBounds( 8, y, 142, 26 );
+	m_pDeleteBindingButton->SetBounds( 156, y, 142, 26 );
 }
 
 //-----------------------------------------------------------------------------
@@ -119,6 +209,16 @@ void COptionsSubKeyboard::OnKeyCodeTyped(vgui::KeyCode code)
 //-----------------------------------------------------------------------------
 void COptionsSubKeyboard::OnCommand( const char *command )
 {
+	if ( !stricmp( command, "AddCustomKey" ) )
+	{
+		OpenCustomBindingDialog();
+		return;
+	}
+	if ( !stricmp( command, "DeleteCustomKey" ) )
+	{
+		DeleteSelectedCustomBinding();
+		return;
+	}
 	if ( !stricmp( command, "Defaults" )  )
 	{
 		// open a box asking if we want to restore defaults
@@ -194,14 +294,11 @@ void COptionsSubKeyboard::ParseActionDescriptions( void )
 
 	// Load the default keys list
 	CUtlBuffer buf( 0, 0, CUtlBuffer::TEXT_BUFFER );
-	if ( !g_pFullFileSystem->ReadFile( "scripts/kb_act.lst", NULL, buf ) )
-		return;
-
-	const char *data = (const char*)buf.Base();
+	const char *data = g_pFullFileSystem->ReadFile( "scripts/kb_act.lst", NULL, buf ) ? (const char*)buf.Base() : NULL;
 
 	int sectionIndex = 0;
 	char token[512];
-	while ( 1 )
+	while ( data )
 	{
 		data = UTIL_Parse( data, token, sizeof(token) );
 		// Done.
@@ -245,6 +342,70 @@ void COptionsSubKeyboard::ParseActionDescriptions( void )
 			}
 		}
 	}
+
+	EnsureCustomBindingSection();
+}
+
+void COptionsSubKeyboard::EnsureCustomBindingSection()
+{
+	if ( m_bCustomBindingSectionAdded )
+		return;
+	m_pKeyBindList->AddSection( m_nCustomBindingSection, "Custom bindings" );
+	m_pKeyBindList->AddColumnToSection( m_nCustomBindingSection, "Action", "Command", SectionedListPanel::COLUMN_BRIGHT, 286 );
+	m_pKeyBindList->AddColumnToSection( m_nCustomBindingSection, "Key", "Key", SectionedListPanel::COLUMN_BRIGHT, 128 );
+	m_bCustomBindingSectionAdded = true;
+}
+
+void COptionsSubKeyboard::AddUnknownBinding( const char *command )
+{
+	if ( !command || !command[0] || GetItemForBinding( command ) )
+		return;
+	EnsureCustomBindingSection();
+	KeyValues *item = new KeyValues( "Item" );
+	item->SetString( "Action", command );
+	item->SetString( "Binding", command );
+	item->SetString( "Key", "" );
+	item->SetInt( "Custom", 1 );
+	m_pKeyBindList->AddItem( m_nCustomBindingSection, item );
+	item->deleteThis();
+}
+
+void COptionsSubKeyboard::AddCustomBinding( const char *keyName, const char *command )
+{
+	if ( !keyName || !command || !keyName[0] || !command[0] )
+		return;
+	// Reject config-breaking characters; commands are written through bind.
+	if ( Q_strstr( keyName, "\"" ) || Q_strstr( keyName, "\n" ) || Q_strstr( keyName, ";" ) || Q_strstr( command, "\"" ) || Q_strstr( command, "\n" ) || Q_strstr( command, ";" ) )
+		return;
+	ButtonCode_t code = g_pInputSystem->StringToButtonCode( keyName );
+	if ( code == BUTTON_CODE_INVALID || code == BUTTON_CODE_NONE )
+		return;
+	const char *normalizedKey = g_pInputSystem->ButtonCodeToString( code );
+	AddUnknownBinding( command );
+	KeyValues *item = GetItemForBinding( command );
+	if ( item )
+	{
+		AddBinding( item, normalizedKey );
+		m_pKeyBindList->InvalidateLayout();
+		PostActionSignal( new KeyValues( "ApplyButtonEnable" ) );
+	}
+}
+
+void COptionsSubKeyboard::DeleteSelectedCustomBinding()
+{
+	int itemID = m_pKeyBindList->GetItemOfInterest();
+	if ( !m_pKeyBindList->IsItemIDValid( itemID ) )
+		return;
+	KeyValues *item = m_pKeyBindList->GetItemData( itemID );
+	if ( !item || !item->GetInt( "Custom", 0 ) )
+		return;
+	const char *key = item->GetString( "Key", "" );
+	if ( key[0] )
+		m_KeysToUnbind.AddToTail( key );
+	m_pKeyBindList->RemoveItem( itemID );
+	m_pDeleteBindingButton->SetEnabled( false );
+	m_pKeyBindList->InvalidateLayout();
+	PostActionSignal( new KeyValues( "ApplyButtonEnable" ) );
 }
 
 //-----------------------------------------------------------------------------
@@ -394,6 +555,13 @@ void COptionsSubKeyboard::FillInCurrentBindings( void )
 	// reset the unbind list
 	// we only unbind keys used by the normal config items (not custom binds)
 	m_KeysToUnbind.RemoveAll();
+	for ( int row = m_pKeyBindList->GetItemCount() - 1; row >= 0; --row )
+	{
+		int itemID = m_pKeyBindList->GetItemIDFromRow( row );
+		KeyValues *oldItem = m_pKeyBindList->GetItemData( itemID );
+		if ( oldItem && oldItem->GetInt( "Custom", 0 ) )
+			m_pKeyBindList->RemoveItem( itemID );
+	}
 
 	// Clear any current settings
 	ClearBindItems();
@@ -422,6 +590,11 @@ void COptionsSubKeyboard::FillInCurrentBindings( void )
 
 		// See if there is an item for this one?
 		KeyValues *item = GetItemForBinding( binding );
+		if ( !item )
+		{
+			AddUnknownBinding( binding );
+			item = GetItemForBinding( binding );
+		}
 		if ( item )
 		{
 			// Bind it by name
@@ -652,12 +825,14 @@ void COptionsSubKeyboard::ItemSelected(int itemID)
 			{
 				m_pSetBindingButton->SetEnabled(false);
 			}
+			m_pDeleteBindingButton->SetEnabled( kv->GetInt( "Custom", 0 ) != 0 );
 		}
 	}
 	else
 	{
 		m_pSetBindingButton->SetEnabled(false);
 		m_pClearBindingButton->SetEnabled(false);
+		m_pDeleteBindingButton->SetEnabled(false);
 	}
 }
 
@@ -844,4 +1019,10 @@ void COptionsSubKeyboard::OpenKeyboardAdvancedDialog()
 		m_OptionsSubKeyboardAdvancedDlg = new COptionsSubKeyboardAdvancedDlg(GetVParent());
 	}
 	m_OptionsSubKeyboardAdvancedDlg->Activate();
+}
+
+void COptionsSubKeyboard::OpenCustomBindingDialog()
+{
+	CCustomKeyBindingDialog *dialog = new CCustomKeyBindingDialog( this );
+	dialog->DoModal();
 }

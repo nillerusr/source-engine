@@ -12,6 +12,8 @@
 #include "tier0/icommandline.h"
 #include "vgui_controls/Button.h"
 #include "viewrender.h"
+#include "tier2/tier2.h"
+#include "inputsystem/iinputsystem.h"
 
 #define STB_RECT_PACK_IMPLEMENTATION
 #include "stb_rect_pack.h"
@@ -157,6 +159,20 @@ CON_COMMAND( touch_addbutton, "add native touch button" )
 	}
 
 	Msg( "Usage: touch_addbutton <name> <texture> <command> [<x1> <y1> <x2> <y2> [ r g b a ] ]\n" );
+}
+
+CON_COMMAND( touch_addkey, "add a touch button that outputs a keyboard key" )
+{
+	if ( args.ArgC() >= 3 )
+	{
+		const char *texture = args.ArgC() >= 4 ? args[3] : "vgui/touch/use";
+		if ( !gTouch.AddKeyButton( args[1], texture, args[2] ) )
+			Warning( "touch_addkey: unknown key '%s'\n", args[2] );
+		else
+			gTouch.WriteConfig();
+		return;
+	}
+	Msg( "Usage: touch_addkey <name> <key> [texture]\n" );
 }
 
 CON_COMMAND( touch_removebutton, "remove native touch button" )
@@ -579,13 +595,17 @@ void CTouchControls::CreateAtlasTexture()
 
 void CTouchControls::Shutdown( )
 {
+	for ( int i = 0; i < btns.Count(); ++i )
+		SendKeyEvent( btns[i], false );
 	textureList.PurgeAndDeleteElements();
 	btns.PurgeAndDeleteElements();
 }
 
 void CTouchControls::RemoveButtons()
 {
-	btns.PurgeAndDeleteElements();	
+	for ( int i = 0; i < btns.Count(); ++i )
+		SendKeyEvent( btns[i], false );
+	btns.PurgeAndDeleteElements();
 }
 
 void CTouchControls::ListButtons()
@@ -827,6 +847,7 @@ void CTouchControls::AddButton( const char *name, const char *texturefile, const
 	btn->x2 = x2;
 	btn->y2 = y2;
 	btn->flags = flags;
+	btn->keyCode = BUTTON_CODE_INVALID;
 
 	//IN_CheckCoords(&btn->x1, &btn->y1, &btn->x2, &btn->y2);
 
@@ -834,6 +855,12 @@ void CTouchControls::AddButton( const char *name, const char *texturefile, const
 		type = touch_look;
 	else if( Q_strcmp(command, "_move") == 0 )
 		type = touch_move;
+	else if ( !Q_strncmp( command, "_key:", 5 ) )
+	{
+		btn->keyCode = g_pInputSystem->StringToButtonCode( command + 5 );
+		if ( btn->keyCode != BUTTON_CODE_INVALID && btn->keyCode != BUTTON_CODE_NONE )
+			type = touch_key;
+	}
 
 	btn->color = color;
 	btn->type = type;
@@ -865,6 +892,41 @@ void CTouchControls::AddButton( const char *name, const char *texturefile, const
 	textureList.AddToTail(texture);
 
 	btns.AddToTail(btn);
+}
+
+bool CTouchControls::AddKeyButton( const char *name, const char *texturefile, const char *keyName, float x1, float y1, float x2, float y2 )
+{
+	if ( !name || !name[0] || !keyName || !keyName[0] )
+		return false;
+	ButtonCode_t code = g_pInputSystem->StringToButtonCode( keyName );
+	if ( code == BUTTON_CODE_INVALID || code == BUTTON_CODE_NONE )
+		return false;
+	CTouchButton *existing = FindButton( name );
+	if ( existing )
+	{
+		x1 = existing->x1;
+		y1 = existing->y1;
+		x2 = existing->x2;
+		y2 = existing->y2;
+	}
+	RemoveButton( name );
+	char command[96];
+	Q_snprintf( command, sizeof( command ), "_key:%s", g_pInputSystem->ButtonCodeToString( code ) );
+	AddButton( name, texturefile ? texturefile : "", command, x1, y1, x2, y2, rgba_t( 255, 255, 255, 180 ) );
+	return true;
+}
+
+void CTouchControls::SendKeyEvent( CTouchButton *button, bool pressed )
+{
+	if ( !button || button->type != touch_key || button->keyCode == BUTTON_CODE_INVALID )
+		return;
+	InputEvent_t event;
+	Q_memset( &event, 0, sizeof( event ) );
+	event.m_nType = pressed ? IE_ButtonPressed : IE_ButtonReleased;
+	event.m_nTick = g_pInputSystem->GetPollTick();
+	event.m_nData = button->keyCode;
+	event.m_nData2 = button->keyCode;
+	g_pInputSystem->PostUserEvent( event );
 }
 
 void CTouchControls::ShowButton( const char *name )
@@ -903,7 +965,19 @@ void CTouchControls::SetColor(const char *name, rgba_t color)
 void CTouchControls::SetCommand(const char *name, const char *cmd)
 {
 	CTouchButton *btn = FindButton(name);
-	if( btn ) Q_strncpy(btn->command, cmd, sizeof btn->command);
+	if( btn )
+	{
+		SendKeyEvent( btn, false );
+		Q_strncpy(btn->command, cmd, sizeof btn->command);
+		btn->type = touch_command;
+		btn->keyCode = BUTTON_CODE_INVALID;
+		if ( !Q_strncmp( cmd, "_key:", 5 ) )
+		{
+			btn->keyCode = g_pInputSystem->StringToButtonCode( cmd + 5 );
+			if ( btn->keyCode != BUTTON_CODE_INVALID && btn->keyCode != BUTTON_CODE_NONE )
+				btn->type = touch_key;
+		}
+	}
 }
 
 void CTouchControls::SetFlags(const char *name, int flags)
@@ -917,7 +991,11 @@ void CTouchControls::RemoveButton( const char *name )
 	for( int i = 0; i < btns.Count(); i++ )
 	{
 		if( Q_strncmp( btns[i]->name, name, sizeof(btns[i]->name)) == 0 )
+		{
+			SendKeyEvent( btns[i], false );
 			btns.Free(i);
+			break;
+		}
 	}
 }
 
@@ -1085,6 +1163,8 @@ void CTouchControls::FingerPress(touch_event_t *ev)
 					else
 						btn->finger = look_finger;
 				}
+				else if ( btn->type == touch_key )
+					SendKeyEvent( btn, true );
 				else
 					TouchExecuteCommand( btn->command );
 			}
@@ -1110,6 +1190,10 @@ void CTouchControls::FingerPress(touch_event_t *ev)
 				}
 				else if( btn->type == touch_look )
 					look_finger = -1;
+				else if ( btn->type == touch_key )
+				{
+					SendKeyEvent( btn, false );
+				}
 				else if( btn->command[0] == '+' )
 				{
 					char cmd[256];

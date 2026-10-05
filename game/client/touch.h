@@ -5,6 +5,7 @@
 #include "cbase.h"
 #include "kbutton.h"
 #include "usercmd.h"
+#include "inputsystem/ButtonCode.h"
 
 extern ConVar touch_enable;
 
@@ -101,6 +102,7 @@ public:
 	char texturefile[256];
 	char command[256];
 	char name[32];
+	ButtonCode_t keyCode;
 	int finger;
 	int flags;
 	float fade;
@@ -168,6 +170,7 @@ public:
 	void Frame( );
 
 	void AddButton( const char *name, const char *texturefile, const char *command, float x1, float y1, float x2, float y2, rgba_t color = rgba_t(255, 255, 255, 255), int round = 2, float aspect = 1.f, int flags = 0 );
+	bool AddKeyButton( const char *name, const char *texturefile, const char *keyName, float x1 = 0.4f, float y1 = 0.4f, float x2 = 0.6f, float y2 = 0.6f );
 	void RemoveButton( const char *name );
 	void ResetToDefaults();
 	void HideButton( const char *name );
@@ -197,6 +200,7 @@ public:
 	void EditEvent( touch_event_t *ev );
 	void EnableTouchEdit(bool enable);
 	void CreateAtlasTexture();
+	void SendKeyEvent( CTouchButton *button, bool pressed );
 
 	CTouchPanel *touchPanel;
 	float screen_h, screen_w;

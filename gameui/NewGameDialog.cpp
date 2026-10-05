@@ -29,6 +29,7 @@
 #include "CommentaryExplanationDialog.h"
 #include "vgui_controls/BitmapImagePanel.h"
 #include "BonusMapsDatabase.h"
+#include "CustomMapsDialog.h"
 
 #include <stdio.h>
 
@@ -330,6 +331,10 @@ CNewGameDialog::CNewGameDialog(vgui::Panel *parent, bool bCommentaryMode) : Base
 
 	vgui::Button *cancel = new vgui::Button( this, "Cancel", "#GameUI_Cancel" );
 	cancel->SetCommand( "Close" );
+
+	vgui::Button *customMaps = new vgui::Button( this, "CustomMaps", "自定义地图" );
+	customMaps->SetCommand( "OpenCustomMaps" );
+	customMaps->SetBounds( 24, 252, 120, 24 );
 
 	m_pCenterBg = SETUP_PANEL( new Panel( this, "CenterBG" ) );
 	m_pCenterBg->SetVisible( false );
@@ -1594,6 +1599,14 @@ void CNewGameDialog::OnCommand( const char *command )
 
 		ScrollBonusSelection( SCROLL_RIGHT );
 		bReset = false;
+	}
+	else if ( !stricmp( command, "OpenCustomMaps" ) )
+	{
+		if ( !m_hCustomMapsDialog.Get() )
+		{
+			m_hCustomMapsDialog = new CCustomMapsDialog( this );
+		}
+		m_hCustomMapsDialog->Activate();
 	}
 	else if ( !Q_stricmp( command, "ReleaseModalWindow" ) )
 	{

@@ -35,6 +35,7 @@ def build(bld):
 		'../public/vgui_controls/vgui_controls.cpp',
 		'VGuiSystemModuleLoader.cpp',
 		'BonusMapsDatabase.cpp',
+		'CustomMapsDialog.cpp',
 		'../common/language.cpp',
 		'../common/imageutils.cpp',
 		'SaveGameBrowserDialog.cpp',

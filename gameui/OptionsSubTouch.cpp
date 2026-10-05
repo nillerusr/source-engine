@@ -19,13 +19,116 @@
 #include "tier1/convar.h"
 #include <stdio.h>
 #include <vgui_controls/TextEntry.h>
+#include <vgui_controls/Button.h>
+#include <vgui_controls/Label.h>
+#include <vgui_controls/Frame.h>
 // memdbgon must be the last include file in a .cpp file!!!
 #include <tier0/memdbgon.h>
 
 using namespace vgui;
 
+class CTouchKeyButtonDialog : public vgui::Frame
+{
+	DECLARE_CLASS_SIMPLE( CTouchKeyButtonDialog, vgui::Frame );
+public:
+	CTouchKeyButtonDialog() : BaseClass( NULL, "TouchKeyButtonDialog" )
+	{
+		SetTitle( "Custom touch key", true );
+		SetSize( 430, 244 );
+		SetSizeable( false );
+		SetDeleteSelfOnClose( true );
+
+		Label *nameLabel = new Label( this, "NameLabel", "Button name" );
+		Label *keyLabel = new Label( this, "KeyLabel", "Keyboard output (SPACE, E, MOUSE1...)" );
+		Label *textureLabel = new Label( this, "TextureLabel", "Texture" );
+		m_pName = new TextEntry( this, "Name" );
+		m_pKey = new TextEntry( this, "Key" );
+		m_pTexture = new TextEntry( this, "Texture" );
+		m_pTexture->SetText( "vgui/touch/use" );
+		m_pName->SetMaximumCharCount( 31 );
+		m_pKey->SetMaximumCharCount( 63 );
+		m_pTexture->SetMaximumCharCount( 255 );
+
+		nameLabel->SetBounds( 12, 32, 120, 18 );
+		m_pName->SetBounds( 12, 50, 406, 24 );
+		keyLabel->SetBounds( 12, 78, 406, 18 );
+		m_pKey->SetBounds( 12, 96, 406, 24 );
+		textureLabel->SetBounds( 12, 124, 120, 18 );
+		m_pTexture->SetBounds( 12, 142, 406, 24 );
+
+		Button *add = new Button( this, "Add", "Add / replace" );
+		Button *remove = new Button( this, "Remove", "Delete" );
+		Button *layout = new Button( this, "Layout", "Edit layout" );
+		Button *close = new Button( this, "Close", "Close" );
+		add->SetCommand( "Add" );
+		remove->SetCommand( "Remove" );
+		layout->SetCommand( "Layout" );
+		close->SetCommand( "Close" );
+		add->AddActionSignalTarget( this );
+		remove->AddActionSignalTarget( this );
+		layout->AddActionSignalTarget( this );
+		close->AddActionSignalTarget( this );
+		add->SetBounds( 12, 190, 108, 28 );
+		remove->SetBounds( 126, 190, 82, 28 );
+		layout->SetBounds( 214, 190, 100, 28 );
+		close->SetBounds( 320, 190, 98, 28 );
+		MoveToCenterOfScreen();
+	}
+
+	virtual void OnCommand( const char *command )
+	{
+		if ( !stricmp( command, "Close" ) )
+		{
+			Close();
+			return;
+		}
+		if ( !stricmp( command, "Layout" ) )
+		{
+			engine->ClientCmd_Unrestricted( "gameui_hide\ntouch_enableedit\n" );
+			Close();
+			return;
+		}
+
+		char name[64], key[64], texture[256];
+		m_pName->GetText( name, sizeof( name ) );
+		m_pKey->GetText( key, sizeof( key ) );
+		m_pTexture->GetText( texture, sizeof( texture ) );
+		if ( !IsSafe( name ) )
+			return;
+
+		char buffer[512];
+		if ( !stricmp( command, "Add" ) )
+		{
+			if ( !IsSafe( key ) || !IsSafe( texture, true ) )
+				return;
+			Q_snprintf( buffer, sizeof( buffer ), "touch_addkey \"%s\" \"%s\" \"%s\"\n", name, key, texture );
+			engine->ClientCmd_Unrestricted( buffer );
+		}
+		else if ( !stricmp( command, "Remove" ) )
+		{
+			Q_snprintf( buffer, sizeof( buffer ), "touch_removebutton \"%s\"\ntouch_writeconfig\n", name );
+			engine->ClientCmd_Unrestricted( buffer );
+		}
+	}
+
+private:
+	static bool IsSafe( const char *text, bool allowEmpty = false )
+	{
+		if ( !text || ( !allowEmpty && !text[0] ) )
+			return false;
+		return !Q_strstr( text, "\"" ) && !Q_strstr( text, "\n" ) && !Q_strstr( text, "\r" ) && !Q_strstr( text, ";" );
+	}
+
+	TextEntry *m_pName;
+	TextEntry *m_pKey;
+	TextEntry *m_pTexture;
+};
+
 COptionsSubTouch::COptionsSubTouch(vgui::Panel *parent) : PropertyPage(parent, NULL)
 {
+	m_pManageTouchButtons = new Button( this, "ManageTouchButtons", "Custom touch keys..." );
+	m_pManageTouchButtons->SetCommand( "ManageTouchButtons" );
+	m_pManageTouchButtons->AddActionSignalTarget( this );
 	m_pTouchEnableCheckBox = new CCvarToggleCheckButton(this,
 		"EnableTouch",
 		"Enable touch",
@@ -84,6 +187,25 @@ COptionsSubTouch::COptionsSubTouch(vgui::Panel *parent) : PropertyPage(parent, N
 	UpdateLabel(m_pTouchAccelExponentSlider, m_pTouchAccelExponentLabel);
 	UpdateLabel(m_pTouchYawSensitivitySlider, m_pTouchYawSensitivityLabel);
 	UpdateLabel(m_pTouchPitchSensitivitySlider, m_pTouchPitchSensitivityLabel);
+}
+
+void COptionsSubTouch::PerformLayout()
+{
+	BaseClass::PerformLayout();
+	int wide, tall;
+	GetSize( wide, tall );
+	m_pManageTouchButtons->SetBounds( MAX( 8, wide - 190 ), MAX( 0, tall - 32 ), 182, 26 );
+}
+
+void COptionsSubTouch::OnCommand( const char *command )
+{
+	if ( !stricmp( command, "ManageTouchButtons" ) )
+	{
+		CTouchKeyButtonDialog *dialog = new CTouchKeyButtonDialog();
+		dialog->DoModal();
+		return;
+	}
+	BaseClass::OnCommand( command );
 }
 
 //-----------------------------------------------------------------------------

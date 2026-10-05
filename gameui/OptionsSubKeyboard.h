@@ -23,6 +23,7 @@ class VControlsListPanel;
 class COptionsSubKeyboard : public vgui::PropertyPage
 {
 	DECLARE_CLASS_SIMPLE( COptionsSubKeyboard, vgui::PropertyPage );
+	friend class CCustomKeyBindingDialog;
 
 public:
 	COptionsSubKeyboard(vgui::Panel *parent);
@@ -32,6 +33,7 @@ public:
 	virtual void	OnApplyChanges();
 	virtual void	OnKeyCodePressed( vgui::KeyCode code );
 	virtual void	OnThink();
+	virtual void	PerformLayout();
 
 	// Trap row selection message
 	MESSAGE_FUNC_INT( ItemSelected, "ItemSelected", itemID );
@@ -83,6 +85,11 @@ private:
 
 private:
 	void OpenKeyboardAdvancedDialog();
+	void OpenCustomBindingDialog();
+	void AddCustomBinding( const char *keyName, const char *command );
+	void DeleteSelectedCustomBinding();
+	void EnsureCustomBindingSection();
+	void AddUnknownBinding( const char *command );
 	vgui::DHANDLE<class COptionsSubKeyboardAdvancedDlg> m_OptionsSubKeyboardAdvancedDlg;
 	virtual void OnKeyCodeTyped(vgui::KeyCode code);
 
@@ -90,6 +97,10 @@ private:
 
 	vgui::Button *m_pSetBindingButton;
 	vgui::Button *m_pClearBindingButton;
+	vgui::Button *m_pAddBindingButton;
+	vgui::Button *m_pDeleteBindingButton;
+	int m_nCustomBindingSection;
+	bool m_bCustomBindingSectionAdded;
 
 	// List of saved bindings for the keys
 	KeyBinding m_Bindings[ BUTTON_CODE_LAST ];

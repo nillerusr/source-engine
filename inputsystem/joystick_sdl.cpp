@@ -177,6 +177,11 @@ void CInputSystem::InitializeJoysticks( void )
 	// abort startup if user requests no joystick
 	if ( CommandLine()->FindParm("-nojoy") ) return;
 
+	// Android can keep the SDL activity focused while the controller is
+	// delivered through the platform input queue. Allow SDL to dispatch those
+	// events even when the window focus changes during an activity transition.
+	SDL_SetHint( SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1" );
+
 	const char *controllerConfig = joy_gamecontroller_config.GetString();
 	if ( strlen(controllerConfig) > 0 )
 	{
@@ -185,11 +190,20 @@ void CInputSystem::InitializeJoysticks( void )
 		SDL_SetHint(SDL_HINT_GAMECONTROLLERCONFIG, controllerConfig);
 	}
 
-	if ( SDL_InitSubSystem( SDL_INIT_GAMECONTROLLER | SDL_INIT_HAPTIC ) == -1 )
+	// GameController is required for input. Haptic is optional on Android;
+	// some devices expose controller input without exposing an SDL haptic
+	// device, so it must not prevent the controller subsystem from starting.
+	if ( SDL_InitSubSystem( SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER ) == -1 )
 	{
-		Warning("Joystick init failed -- SDL_Init(SDL_INIT_GAMECONTROLLER|SDL_INIT_HAPTIC) failed: %s.\n", SDL_GetError());
+		Warning("Joystick init failed -- SDL controller subsystem could not be initialized: %s.\n", SDL_GetError());
 		return;
 	}
+	if ( SDL_InitSubSystem( SDL_INIT_HAPTIC ) == -1 )
+	{
+		DevMsg("SDL haptic subsystem unavailable; controller input remains enabled: %s.\n", SDL_GetError());
+	}
+	SDL_JoystickEventState( SDL_ENABLE );
+	SDL_GameControllerEventState( SDL_ENABLE );
 
 	m_bJoystickInitialized = true;
 
@@ -230,7 +244,7 @@ void CInputSystem::ShutdownJoysticks()
 	{
 		JoystickHotplugRemoved( m_pJoystickInfo[ 0 ].m_nDeviceId );
 	}
-	SDL_QuitSubSystem( SDL_INIT_GAMECONTROLLER | SDL_INIT_HAPTIC );
+	SDL_QuitSubSystem( SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER | SDL_INIT_HAPTIC );
 
 	m_bJoystickInitialized = false;
 }
@@ -381,6 +395,10 @@ void CInputSystem::JoystickButtonPress( int joystickId, int button )
 	}
 
 	ButtonCode_t buttonCode = ControllerButtonToButtonCode((SDL_GameControllerButton)button);
+	if ( buttonCode == BUTTON_CODE_NONE )
+	{
+		return;
+	}
 	PostButtonPressedEvent(IE_ButtonPressed, m_nLastSampleTick, buttonCode, buttonCode);
 }
 
@@ -393,6 +411,10 @@ void CInputSystem::JoystickButtonRelease( int joystickId, int button )
 	}
 
 	ButtonCode_t buttonCode = ControllerButtonToButtonCode((SDL_GameControllerButton)button);
+	if ( buttonCode == BUTTON_CODE_NONE )
+	{
+		return;
+	}
 	PostButtonReleasedEvent(IE_ButtonReleased, m_nLastSampleTick, buttonCode, buttonCode);
 }
 
@@ -438,7 +460,7 @@ void CInputSystem::JoystickAxisMotion( int joystickId, int axis, int value )
 			}
 			key.repeats++;
 		}
-		else
+		else if ( key.repeats > 0 )
 		{
 			PostButtonReleasedEvent( IE_ButtonReleased, m_nLastSampleTick, buttonCode, buttonCode );
 			key.repeats = 0;

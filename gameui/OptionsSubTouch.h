@@ -22,6 +22,7 @@ namespace vgui
 {
     class Label;
     class Panel;
+	class Button;
 }
 
 //-----------------------------------------------------------------------------
@@ -37,6 +38,8 @@ public:
 
 	virtual void OnResetData();
 	virtual void OnApplyChanges();
+	virtual void PerformLayout();
+	virtual void OnCommand( const char *command );
 
 protected:
 	virtual void ApplySchemeSettings(vgui::IScheme *pScheme);
@@ -73,6 +76,7 @@ private:
 	vgui::Label					*m_pTouchPitchSensitivityPreLabel;
 	vgui::TextEntry					*m_pTouchYawSensitivityLabel;
 	vgui::TextEntry					*m_pTouchPitchSensitivityLabel;
+	vgui::Button					*m_pManageTouchButtons;
 
 };
 

@@ -17,6 +17,7 @@
 
 class CGameChapterPanel;
 class CSkillSelectionDialog;
+class CCustomMapsDialog;
 
 // Slot indices in new game menu
 #define INVALID_INDEX	-1
@@ -108,6 +109,7 @@ private:
 	CUtlVector<CGameChapterPanel *> m_ChapterPanels;
 
 	vgui::DHANDLE<CSkillSelectionDialog> m_hSkillSelectionDialog;
+	vgui::DHANDLE<CCustomMapsDialog> m_hCustomMapsDialog;
 
 	vgui::Button		*m_pPlayButton;
 	vgui::Button		*m_pNextButton;
