@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "name": "Turnip Adreno Driver T27-toasted (@Mr_Purple_666)",
+  "description": "Open-source Vulkan driver build from mesa drivers repo, and Whitebelyash 8xx stuff ",
+  "author": "Mr_Purple_666",
+  "packageVersion": "T27-toasted",
+  "vendor": "Mesa",
+  "driverVersion": "26.2.0-T27-toasted-1.4.348",
+  "minApi": 30,
+  "libraryName": "vulkan.purple.so"
+}
