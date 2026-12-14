@@ -1,1 +1,86 @@
+name: iOS toolchain probe (not an engine build)
 
+on:
+  workflow_dispatch:
+    inputs:
+      ios_deployment_target:
+        description: Minimum iOS version to check
+        required: true
+        default: "18.0"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  probe-ios-sdk:
+    name: Check Xcode iOS SDK and ARM64 target
+    runs-on: macos-latest
+    timeout-minutes: 10
+    env:
+      IOS_DEPLOYMENT_TARGET: ${{ inputs.ios_deployment_target }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Inspect Xcode toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/ios-probe
+          {
+            echo "# iOS toolchain probe"
+            echo
+            echo "This job checks the hosted Xcode/iOS SDK only. It does not compile Source Engine or produce an IPA."
+            echo
+            echo "- Requested iOS deployment target: ${IOS_DEPLOYMENT_TARGET}"
+            echo "- Runner architecture: $(uname -m)"
+            echo
+            echo '## Xcode'
+            xcodebuild -version
+            echo
+            echo '## Available SDKs'
+            xcodebuild -showsdks
+            echo
+            echo "## iPhoneOS SDK version"
+            xcrun --sdk iphoneos --show-sdk-version
+          } | tee build/ios-probe/report.md
+
+      - name: Verify iOS ARM64 UIKit headers
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcrun --sdk iphoneos clang \
+            -target "arm64-apple-ios${IOS_DEPLOYMENT_TARGET}" \
+            -fsyntax-only -x objective-c - <<'OBJC'
+          #import <UIKit/UIKit.h>
+          void ios_sdk_probe(UIApplication *application) { (void)application; }
+          OBJC
+          echo "ARM64 iOS ${IOS_DEPLOYMENT_TARGET} UIKit header check passed." | tee -a build/ios-probe/report.md
+
+      - name: Check whether an Xcode app target exists
+        shell: bash
+        run: |
+          set -euo pipefail
+          find . -maxdepth 4 \( -name '*.xcodeproj' -o -name '*.xcworkspace' \) -print > build/ios-probe/xcode-projects.txt
+          if [ -s build/ios-probe/xcode-projects.txt ]; then
+            {
+              echo
+              echo '## Xcode projects/workspaces found'
+              cat build/ios-probe/xcode-projects.txt
+            } | tee -a build/ios-probe/report.md
+          else
+            {
+              echo
+              echo '## Xcode projects/workspaces'
+              echo 'None found. The repository currently has no iOS app target, so this workflow cannot build the engine or create an IPA yet.'
+            } | tee -a build/ios-probe/report.md
+          fi
+
+      - name: Upload probe report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-toolchain-probe
+          path: build/ios-probe/
+          if-no-files-found: warn
