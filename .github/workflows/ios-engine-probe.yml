@@ -9,7 +9,7 @@ on:
 
 jobs:
   probe:
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 40
     env:
       IOS_MIN: "18.0"
