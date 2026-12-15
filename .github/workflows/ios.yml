@@ -19,7 +19,7 @@ permissions:
 jobs:
   build-ios-arm64:
     name: Build unsigned iPhone app
-    runs-on: macos-26-arm64
+    runs-on: macos-latest
     timeout-minutes: 30
     env:
       IOS_DEPLOYMENT_TARGET: ${{ inputs.ios_deployment_target || '18.0' }}
