@@ -7,10 +7,7 @@ Information from [wikipedia](https://wikipedia.org/wiki/Source_(game_engine)):
 
 Source is a 3D game engine developed by Valve.
 It debuted as the successor to GoldSrc with Half-Life: Source in June 2004,
-followed by Counter-Strike: Source and Half-Life 2 later that year.
-Source does not have a concise version numbering scheme; instead, it was released in incremental versions
-
-Source code is based on TF2 2018 leak. Don't use it for commercial purposes.
+followed by Counter-Strike: Source and Half-Life 2 
 
 This project is using waf buildsystem. If you have waf-related questions look https://waf.io/book
 
@@ -39,6 +36,23 @@ This project is using waf buildsystem. If you have waf-related questions look ht
 # How to Build?
 - [Building instructions(EN)](https://github.com/nillerusr/source-engine/wiki/Source-Engine-(EN))
 - [Building instructions(RU)](https://github.com/nillerusr/source-engine/wiki/Source-Engine-(RU))
+
+# iOS
+
+The iOS build is an ARM64 iPhone launcher scaffold for iOS 18.0. It currently provides a UIKit
+landscape application and an SDL2 framework-backed full-screen touch-event bridge. The Source
+Engine client defaults its built-in VGUI touch controls to enabled on iOS and Android; UIKit sends
+normalized finger events through SDL for the engine's touch watcher to consume. The controls will
+appear only after the engine is built and launched.
+The iOS app does not yet build or embed the Source Engine, and its Metal view is still a placeholder;
+the engine's OpenGL ES renderer port is a separate, unfinished step. Half-Life 2 game data is not
+included.
+The iOS workflow also compiles the Source Engine input-system sources into a standalone ARM64
+static archive; that archive is not linked into the app yet.
+
+The **iOS ARM64 launcher build** GitHub Actions workflow creates an unsigned IPA and build report.
+Unsigned IPA files require local signing or a signing service before they can be installed on an
+iPhone.
 
 # Support me
 BTC: `bc1qnjq92jj9uqjtafcx2zvnwd48q89hgtd6w8a6na`

@@ -1,0 +1,156 @@
+name: iOS ARM64 launcher build
+
+on:
+  workflow_dispatch:
+    inputs:
+      ios_deployment_target:
+        description: Minimum iOS version
+        required: true
+        default: "18.0"
+        type: string
+      runner:
+        description: macOS GitHub-hosted runner image
+        required: true
+        default: macos-15
+        type: choice
+        options:
+          - macos-15
+          - macos-latest
+  push:
+    paths:
+      - "ios/**"
+      - "inputsystem/**"
+      - "public/inputsystem/**"
+      - "scripts/build-ios-input.sh"
+      - ".github/workflows/ios.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-ios-arm64:
+    name: Build unsigned iPhone app
+    runs-on: ${{ inputs.runner || 'macos-15' }}
+    timeout-minutes: 30
+    env:
+      IOS_DEPLOYMENT_TARGET: ${{ inputs.ios_deployment_target || '18.0' }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Inspect Xcode and iOS SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/ios
+          {
+            echo "# iOS ARM64 launcher build"
+            echo
+            echo "This job builds the iOS launcher and SDL2 framework. Source Engine binaries are not embedded yet."
+            echo
+            echo "- Requested iOS deployment target: ${IOS_DEPLOYMENT_TARGET}"
+            echo "- Runner architecture: $(uname -m)"
+            echo
+            echo '## Xcode'
+            xcodebuild -version
+            echo
+            echo '## iPhoneOS SDK'
+            xcrun --sdk iphoneos --show-sdk-version
+            echo
+            echo '## Available SDKs'
+            xcodebuild -showsdks
+          } | tee build/ios/report.md
+
+      - name: Verify iOS ARM64 UIKit/Metal headers
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcrun --sdk iphoneos clang \
+            -target "arm64-apple-ios${IOS_DEPLOYMENT_TARGET}" \
+            -fsyntax-only -x objective-c - <<'OBJC'
+          #import <UIKit/UIKit.h>
+          #import <Metal/Metal.h>
+          void ios_sdk_probe(UIApplication *application) { (void)application; }
+          OBJC
+          echo "ARM64 iOS ${IOS_DEPLOYMENT_TARGET} UIKit/Metal header check passed." | tee -a build/ios/report.md
+
+      - name: Build SDL2 iOS framework
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project thirdparty/SDL-src/Xcode/SDL/SDL.xcodeproj \
+            -target Framework-iOS \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            -buildDir build/ios/SDLBuild \
+            IPHONEOS_DEPLOYMENT_TARGET="${IOS_DEPLOYMENT_TARGET}" \
+            CODE_SIGNING_ALLOWED=NO
+          test -d build/ios/SDLBuild/Release-iphoneos/SDL2.framework
+          echo "SDL2 iOS ARM64 framework build passed." | tee -a build/ios/report.md
+          lipo -archs build/ios/SDLBuild/Release-iphoneos/SDL2.framework/SDL2 | tee -a build/ios/report.md
+
+      - name: Compile Source Engine input system for iOS
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash ./scripts/build-ios-input.sh | tee -a build/ios/report.md
+          echo "Input system objects are archived separately; the engine is not linked into the app yet." | tee -a build/ios/report.md
+
+      - name: Build unsigned archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf build/ios/SourceEngineIOS.xcarchive build/ios/Payload build/ios/SourceEngineIOS.ipa
+          xcodebuild \
+            -project ios/SourceEngineIOS.xcodeproj \
+            -scheme SourceEngineIOS \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            -archivePath build/ios/SourceEngineIOS.xcarchive \
+            IPHONEOS_DEPLOYMENT_TARGET="${IOS_DEPLOYMENT_TARGET}" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            archive
+
+      - name: Package unsigned IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          app_path="$(find build/ios/SourceEngineIOS.xcarchive/Products/Applications -name '*.app' -print -quit)"
+          test -n "$app_path"
+          mkdir -p build/ios/Payload
+          cp -R "$app_path" build/ios/Payload/
+          (
+            cd build/ios
+            zip -qry SourceEngineIOS.ipa Payload
+          )
+          installed_app="$(find build/ios/Payload -name '*.app' -print -quit)"
+          {
+            echo
+            echo '## Application'
+            echo "- Bundle: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$installed_app/Info.plist")"
+            echo "- Minimum iOS: $(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$installed_app/Info.plist")"
+            echo "- Executable: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$installed_app/Info.plist")"
+            echo
+            echo '## ARM64 binary'
+          } | tee -a build/ios/report.md
+          executable="$installed_app/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$installed_app/Info.plist")"
+          lipo -archs "$executable" | tee -a build/ios/report.md
+
+      - name: Upload iOS app and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: source-engine-ios-arm64
+          path: |
+            build/ios/SourceEngineIOS.ipa
+            build/ios/report.md
+            build/ios/SourceEngineIOS.xcarchive
+            build/ios/libinputsystem-ios-arm64.a
+          if-no-files-found: error
