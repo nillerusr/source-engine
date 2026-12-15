@@ -40,9 +40,10 @@ This project is using waf buildsystem. If you have waf-related questions look ht
 # iOS
 
 The iOS build is an ARM64 iPhone launcher scaffold for iOS 18.0. It currently provides a UIKit
-landscape application and an SDL2 framework-backed touch-event bridge for the on-screen controls.
-The bridge submits normalized finger events to SDL; the Source Engine input system can consume them
-when its SDL touch watcher is initialized.
+landscape application and an SDL2 framework-backed full-screen touch-event bridge. The Source
+Engine client defaults its built-in VGUI touch controls to enabled on iOS and Android; UIKit sends
+normalized finger events through SDL for the engine's touch watcher to consume. The controls will
+appear only after the engine is built and launched.
 The iOS app does not yet build or embed the Source Engine, and its Metal view is still a placeholder;
 the engine's OpenGL ES renderer port is a separate, unfinished step. Half-Life 2 game data is not
 included.

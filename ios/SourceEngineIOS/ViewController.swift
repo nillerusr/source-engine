@@ -35,104 +35,27 @@ final class ViewController: UIViewController {
             statusLabel.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 20)
         ])
 
-        addTouchControls()
+        addTouchEventSurface()
     }
 
-    private func addTouchControls() {
-        let movementPad = makeControl(title: "MOVE", width: 150)
-        movementPad.onTouch = { [weak self] control, touch, action, location, previousLocation in
+    private func addTouchEventSurface() {
+        let inputSurface = TouchInputView(frame: view.bounds)
+        inputSurface.backgroundColor = .clear
+        inputSurface.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        inputSurface.onTouch = { [weak self] surface, touch, action, location, previousLocation in
             self?.handleTouch(
-                control: control,
+                surface: surface,
                 touch: touch,
                 action: action,
                 location: location,
                 previousLocation: previousLocation
             )
         }
-        movementPad.center = CGPoint(
-            x: 95,
-            y: view.bounds.height - view.safeAreaInsets.bottom - 105
-        )
-        movementPad.autoresizingMask = [.flexibleRightMargin, .flexibleTopMargin]
-        view.addSubview(movementPad)
-
-        let actions: [(title: String, x: CGFloat, y: CGFloat)] = [
-            ("USE", 0.94, 0.32),
-            ("JUMP", 0.94, 0.57),
-            ("CROUCH", 0.94, 0.85),
-            ("FIRE", 0.82, 0.69)
-        ]
-        actions.forEach { action in
-            let button = makeButton(title: action.title)
-            button.onTouch = { [weak self] control, touch, action, location, previousLocation in
-                self?.handleTouch(
-                    control: control,
-                    touch: touch,
-                    action: action,
-                    location: location,
-                    previousLocation: previousLocation
-                )
-            }
-            button.translatesAutoresizingMaskIntoConstraints = false
-            view.addSubview(button)
-            NSLayoutConstraint.activate([
-                button.centerXAnchor.constraint(
-                    equalTo: view.leadingAnchor,
-                    constant: view.bounds.width * action.x
-                ),
-                button.centerYAnchor.constraint(
-                    equalTo: view.topAnchor,
-                    constant: view.bounds.height * action.y
-                ),
-                button.widthAnchor.constraint(equalToConstant: view.bounds.width * 0.12),
-                button.heightAnchor.constraint(equalToConstant: view.bounds.height * 0.213333)
-            ])
-        }
-    }
-
-    private func makeControl(title: String, width: CGFloat) -> TouchInputView {
-        let control = TouchInputView(frame: CGRect(x: 0, y: 0, width: width, height: width))
-        control.backgroundColor = UIColor.white.withAlphaComponent(0.12)
-        control.layer.borderColor = UIColor.white.withAlphaComponent(0.30).cgColor
-        control.layer.borderWidth = 2
-        control.layer.cornerRadius = width / 2
-
-        let label = UILabel()
-        label.text = title
-        label.textColor = UIColor.white.withAlphaComponent(0.8)
-        label.font = .monospacedSystemFont(ofSize: 14, weight: .bold)
-        label.textAlignment = .center
-        label.translatesAutoresizingMaskIntoConstraints = false
-        control.addSubview(label)
-        NSLayoutConstraint.activate([
-            label.centerXAnchor.constraint(equalTo: control.centerXAnchor),
-            label.centerYAnchor.constraint(equalTo: control.centerYAnchor)
-        ])
-        return control
-    }
-
-    private func makeButton(title: String) -> TouchInputView {
-        let button = TouchInputView(frame: .zero)
-        button.backgroundColor = UIColor.white.withAlphaComponent(0.12)
-        button.layer.cornerRadius = 10
-        let label = UILabel()
-        label.text = title
-        label.textColor = .white
-        label.font = .monospacedSystemFont(ofSize: 13, weight: .bold)
-        label.textAlignment = .center
-        label.translatesAutoresizingMaskIntoConstraints = false
-        button.addSubview(label)
-        NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: button.leadingAnchor, constant: 12),
-            label.trailingAnchor.constraint(equalTo: button.trailingAnchor, constant: -12),
-            label.topAnchor.constraint(equalTo: button.topAnchor, constant: 12),
-            label.bottomAnchor.constraint(equalTo: button.bottomAnchor, constant: -12)
-        ])
-        return button
+        view.addSubview(inputSurface)
     }
 
     private func handleTouch(
-        control: TouchInputView,
+        surface: TouchInputView,
         touch: UITouch,
         action: Int32,
         location: CGPoint,
@@ -156,8 +79,8 @@ final class ViewController: UIViewController {
             fingerID = existingID
         }
 
-        let point = control.convert(location, to: view)
-        let previousPoint = control.convert(previousLocation, to: view)
+        let point = surface.convert(location, to: view)
+        let previousPoint = surface.convert(previousLocation, to: view)
         let width = max(view.bounds.width, 1)
         let height = max(view.bounds.height, 1)
         let dx = action == SOURCE_ENGINE_IOS_TOUCH_MOTION ? (point.x - previousPoint.x) / width : 0

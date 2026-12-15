@@ -1,6 +1,9 @@
 #include "cbase.h"
 #include "convar.h"
 #include <string.h>
+#if defined( __APPLE__ )
+#include <TargetConditionals.h>
+#endif
 #include "vgui/IInputInternal.h"
 #include "VGuiMatSurface/IMatSystemSurface.h"
 #include "vgui/ISurface.h"
@@ -23,7 +26,7 @@ extern ConVar default_fov;
 
 extern IMatSystemSurface *g_pMatSystemSurface;
 
-#ifdef ANDROID
+#if defined( ANDROID ) || ( defined( __APPLE__ ) && TARGET_OS_IOS )
 #define TOUCH_DEFAULT "1"
 #else
 #define TOUCH_DEFAULT "0"

@@ -20,7 +20,7 @@
 		METALKIT_FRAMEWORK = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
 		METAL_FRAMEWORK = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
 		UIKIT_FRAMEWORK = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
-		SDL2_FRAMEWORK = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SDL2.framework; path = ../build/ios/SDLDerived/Build/Products/Release-iphoneos/SDL2.framework; sourceTree = "<group>"; };
+		SDL2_FRAMEWORK = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SDL2.framework; path = ../build/ios/SDLBuild/Release-iphoneos/SDL2.framework; sourceTree = "<group>"; };
 		METALKIT_BUILD = {isa = PBXBuildFile; fileRef = METALKIT_FRAMEWORK; };
 		METAL_BUILD = {isa = PBXBuildFile; fileRef = METAL_FRAMEWORK; };
 		UIKIT_BUILD = {isa = PBXBuildFile; fileRef = UIKIT_FRAMEWORK; };
@@ -58,8 +58,8 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
 				INFOPLIST_FILE = SourceEngineIOS/Info.plist;
-				FRAMEWORK_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/../build/ios/SDLDerived/Build/Products/Release-iphoneos";
-				HEADER_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/../build/ios/SDLDerived/Build/Products/Release-iphoneos/SDL2.framework/Headers";
+				FRAMEWORK_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/../build/ios/SDLBuild/Release-iphoneos";
+				HEADER_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/../build/ios/SDLBuild/Release-iphoneos/SDL2.framework/Headers";
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				MARKETING_VERSION = 0.1.0;
@@ -85,8 +85,8 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
 				INFOPLIST_FILE = SourceEngineIOS/Info.plist;
-				FRAMEWORK_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/../build/ios/SDLDerived/Build/Products/Release-iphoneos";
-				HEADER_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/../build/ios/SDLDerived/Build/Products/Release-iphoneos/SDL2.framework/Headers";
+				FRAMEWORK_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/../build/ios/SDLBuild/Release-iphoneos";
+				HEADER_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/../build/ios/SDLBuild/Release-iphoneos/SDL2.framework/Headers";
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				MARKETING_VERSION = 0.1.0;
