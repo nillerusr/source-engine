@@ -1,0 +1,60 @@
+name: iOS engine probe
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [engine-port]
+    paths:
+      - ".github/workflows/ios-engine-probe.yml"
+
+jobs:
+  probe:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    env:
+      IOS_MIN: "18.0"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Build SDL2 for iOS arm64
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch release-2.30.9 https://github.com/libsdl-org/SDL.git /tmp/SDL
+          cmake -S /tmp/SDL -B /tmp/SDL/build -G Xcode \
+            -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=$IOS_MIN \
+            -DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TEST=OFF \
+            -DCMAKE_INSTALL_PREFIX=/tmp/sdl-ios
+          cmake --build /tmp/SDL/build --config Release -- CODE_SIGNING_ALLOWED=NO
+          cmake --install /tmp/SDL/build --config Release
+          ls -R /tmp/sdl-ios | head -40
+
+      - name: waf configure for iOS (expected to fail, we read the log)
+        continue-on-error: true
+        run: |
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          export CC="$(xcrun -f clang) -arch arm64 -isysroot $SDK -miphoneos-version-min=$IOS_MIN"
+          export CXX="$(xcrun -f clang++) -arch arm64 -isysroot $SDK -miphoneos-version-min=$IOS_MIN"
+          export PKG_CONFIG_PATH=/tmp/sdl-ios/lib/pkgconfig
+          ./waf configure -T release --togles --disable-warns 2>&1 | tee /tmp/waf-configure.log
+
+      - name: Log summary
+        if: always()
+        run: |
+          {
+            echo '## waf configure, last lines'
+            echo '```'
+            tail -80 /tmp/waf-configure.log || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: waf-logs
+          path: |
+            /tmp/waf-configure.log
+            build/config.log
+          if-no-files-found: ignore
