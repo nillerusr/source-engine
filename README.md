@@ -40,8 +40,14 @@ This project is using waf buildsystem. If you have waf-related questions look ht
 # iOS
 
 The iOS build is an ARM64 iPhone launcher scaffold for iOS 18.0. It currently provides a UIKit
-landscape application, a Metal view, and initial on-screen touch controls. It does not contain
-Half-Life 2 data or embed the Source Engine binaries yet.
+landscape application and an SDL2 framework-backed touch-event bridge for the on-screen controls.
+The bridge submits normalized finger events to SDL; the Source Engine input system can consume them
+when its SDL touch watcher is initialized.
+The iOS app does not yet build or embed the Source Engine, and its Metal view is still a placeholder;
+the engine's OpenGL ES renderer port is a separate, unfinished step. Half-Life 2 game data is not
+included.
+The iOS workflow also compiles the Source Engine input-system sources into a standalone ARM64
+static archive; that archive is not linked into the app yet.
 
 The **iOS ARM64 launcher build** GitHub Actions workflow creates an unsigned IPA and build report.
 Unsigned IPA files require local signing or a signing service before they can be installed on an

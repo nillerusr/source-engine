@@ -11,6 +11,9 @@ on:
   push:
     paths:
       - "ios/**"
+      - "inputsystem/**"
+      - "public/inputsystem/**"
+      - "scripts/build-ios-input.sh"
       - ".github/workflows/ios.yml"
 
 permissions:
@@ -38,7 +41,7 @@ jobs:
           {
             echo "# iOS ARM64 launcher build"
             echo
-            echo "This job builds the initial iOS launcher scaffold. It does not yet embed Source Engine binaries."
+            echo "This job builds the iOS launcher and SDL2 framework. Source Engine binaries are not embedded yet."
             echo
             echo "- Requested iOS deployment target: ${IOS_DEPLOYMENT_TARGET}"
             echo "- Runner architecture: $(uname -m)"
@@ -65,6 +68,30 @@ jobs:
           void ios_sdk_probe(UIApplication *application) { (void)application; }
           OBJC
           echo "ARM64 iOS ${IOS_DEPLOYMENT_TARGET} UIKit/Metal header check passed." | tee -a build/ios/report.md
+
+      - name: Build SDL2 iOS framework
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project thirdparty/SDL-src/Xcode/SDL/SDL.xcodeproj \
+            -target Framework-iOS \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            -derivedDataPath build/ios/SDLDerived \
+            IPHONEOS_DEPLOYMENT_TARGET="${IOS_DEPLOYMENT_TARGET}" \
+            CODE_SIGNING_ALLOWED=NO
+          test -d build/ios/SDLDerived/Build/Products/Release-iphoneos/SDL2.framework
+          echo "SDL2 iOS ARM64 framework build passed." | tee -a build/ios/report.md
+          lipo -archs build/ios/SDLDerived/Build/Products/Release-iphoneos/SDL2.framework/SDL2 | tee -a build/ios/report.md
+
+      - name: Compile Source Engine input system for iOS
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash ./scripts/build-ios-input.sh | tee -a build/ios/report.md
+          echo "Input system objects are archived separately; the engine is not linked into the app yet." | tee -a build/ios/report.md
 
       - name: Build unsigned archive
         shell: bash
@@ -117,4 +144,5 @@ jobs:
             build/ios/SourceEngineIOS.ipa
             build/ios/report.md
             build/ios/SourceEngineIOS.xcarchive
+            build/ios/libinputsystem-ios-arm64.a
           if-no-files-found: error

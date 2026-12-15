@@ -3,6 +3,7 @@ import MetalKit
 
 final class ViewController: UIViewController {
     private let statusLabel = UILabel()
+    private var touchIdentifiers: [ObjectIdentifier: Int32] = [:]
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -21,7 +22,7 @@ final class ViewController: UIViewController {
         metalView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(metalView)
 
-        statusLabel.text = "SOURCE ENGINE iOS\nARM64 launcher scaffold"
+        statusLabel.text = "SOURCE ENGINE iOS\nSDL event queue \(SourceEngineIOSHasSDLEventQueue() != 0 ? "ready" : "waiting for engine")"
         statusLabel.numberOfLines = 0
         statusLabel.textAlignment = .center
         statusLabel.textColor = .white
@@ -39,6 +40,15 @@ final class ViewController: UIViewController {
 
     private func addTouchControls() {
         let movementPad = makeControl(title: "MOVE", width: 150)
+        movementPad.onTouch = { [weak self] control, touch, action, location, previousLocation in
+            self?.handleTouch(
+                control: control,
+                touch: touch,
+                action: action,
+                location: location,
+                previousLocation: previousLocation
+            )
+        }
         movementPad.center = CGPoint(
             x: 95,
             y: view.bounds.height - view.safeAreaInsets.bottom - 105
@@ -46,27 +56,42 @@ final class ViewController: UIViewController {
         movementPad.autoresizingMask = [.flexibleRightMargin, .flexibleTopMargin]
         view.addSubview(movementPad)
 
-        let actionStack = UIStackView()
-        actionStack.axis = .vertical
-        actionStack.spacing = 12
-        actionStack.translatesAutoresizingMaskIntoConstraints = false
-        ["JUMP", "CROUCH", "USE", "FIRE"].forEach { title in
-            let button = makeButton(title: title)
-            actionStack.addArrangedSubview(button)
+        let actions: [(title: String, x: CGFloat, y: CGFloat)] = [
+            ("USE", 0.94, 0.32),
+            ("JUMP", 0.94, 0.57),
+            ("CROUCH", 0.94, 0.85),
+            ("FIRE", 0.82, 0.69)
+        ]
+        actions.forEach { action in
+            let button = makeButton(title: action.title)
+            button.onTouch = { [weak self] control, touch, action, location, previousLocation in
+                self?.handleTouch(
+                    control: control,
+                    touch: touch,
+                    action: action,
+                    location: location,
+                    previousLocation: previousLocation
+                )
+            }
+            button.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(button)
+            NSLayoutConstraint.activate([
+                button.centerXAnchor.constraint(
+                    equalTo: view.leadingAnchor,
+                    constant: view.bounds.width * action.x
+                ),
+                button.centerYAnchor.constraint(
+                    equalTo: view.topAnchor,
+                    constant: view.bounds.height * action.y
+                ),
+                button.widthAnchor.constraint(equalToConstant: view.bounds.width * 0.12),
+                button.heightAnchor.constraint(equalToConstant: view.bounds.height * 0.213333)
+            ])
         }
-        view.addSubview(actionStack)
-
-        NSLayoutConstraint.activate([
-            actionStack.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -12),
-            actionStack.bottomAnchor.constraint(
-                equalTo: view.safeAreaLayoutGuide.bottomAnchor,
-                constant: -18
-            )
-        ])
     }
 
-    private func makeControl(title: String, width: CGFloat) -> UIView {
-        let control = UIView(frame: CGRect(x: 0, y: 0, width: width, height: width))
+    private func makeControl(title: String, width: CGFloat) -> TouchInputView {
+        let control = TouchInputView(frame: CGRect(x: 0, y: 0, width: width, height: width))
         control.backgroundColor = UIColor.white.withAlphaComponent(0.12)
         control.layer.borderColor = UIColor.white.withAlphaComponent(0.30).cgColor
         control.layer.borderWidth = 2
@@ -86,17 +111,133 @@ final class ViewController: UIViewController {
         return control
     }
 
-    private func makeButton(title: String) -> UIButton {
-        var configuration = UIButton.Configuration.tinted()
-        configuration.title = title
-        configuration.baseForegroundColor = .white
-        configuration.contentInsets = NSDirectionalEdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12)
-
-        let button = UIButton(configuration: configuration)
+    private func makeButton(title: String) -> TouchInputView {
+        let button = TouchInputView(frame: .zero)
         button.backgroundColor = UIColor.white.withAlphaComponent(0.12)
         button.layer.cornerRadius = 10
-        button.titleLabel?.font = .monospacedSystemFont(ofSize: 13, weight: .bold)
-        button.isEnabled = false
+        let label = UILabel()
+        label.text = title
+        label.textColor = .white
+        label.font = .monospacedSystemFont(ofSize: 13, weight: .bold)
+        label.textAlignment = .center
+        label.translatesAutoresizingMaskIntoConstraints = false
+        button.addSubview(label)
+        NSLayoutConstraint.activate([
+            label.leadingAnchor.constraint(equalTo: button.leadingAnchor, constant: 12),
+            label.trailingAnchor.constraint(equalTo: button.trailingAnchor, constant: -12),
+            label.topAnchor.constraint(equalTo: button.topAnchor, constant: 12),
+            label.bottomAnchor.constraint(equalTo: button.bottomAnchor, constant: -12)
+        ])
         return button
+    }
+
+    private func handleTouch(
+        control: TouchInputView,
+        touch: UITouch,
+        action: Int32,
+        location: CGPoint,
+        previousLocation: CGPoint
+    ) {
+        let key = ObjectIdentifier(touch)
+        let fingerID: Int32
+
+        if action == SOURCE_ENGINE_IOS_TOUCH_DOWN {
+            guard let availableID = (0..<SOURCE_ENGINE_IOS_MAX_TOUCHES).first(where: { candidate in
+                !touchIdentifiers.values.contains(candidate)
+            }) else {
+                return
+            }
+            fingerID = availableID
+            touchIdentifiers[key] = availableID
+        } else {
+            guard let existingID = touchIdentifiers[key] else {
+                return
+            }
+            fingerID = existingID
+        }
+
+        let point = control.convert(location, to: view)
+        let previousPoint = control.convert(previousLocation, to: view)
+        let width = max(view.bounds.width, 1)
+        let height = max(view.bounds.height, 1)
+        let dx = action == SOURCE_ENGINE_IOS_TOUCH_MOTION ? (point.x - previousPoint.x) / width : 0
+        let dy = action == SOURCE_ENGINE_IOS_TOUCH_MOTION ? (point.y - previousPoint.y) / height : 0
+
+        let eventAccepted = SourceEngineIOSPostTouchEvent(
+            action,
+            fingerID,
+            Float(point.x / width),
+            Float(point.y / height),
+            Float(dx),
+            Float(dy)
+        )
+
+        if action == SOURCE_ENGINE_IOS_TOUCH_UP {
+            touchIdentifiers.removeValue(forKey: key)
+        }
+
+        if eventAccepted != 0 {
+            statusLabel.text = "SOURCE ENGINE iOS\nSDL touch events queued"
+        } else if SourceEngineIOSHasSDLEventQueue() != 0 {
+            statusLabel.text = "SOURCE ENGINE iOS\nSDL touch event rejected"
+        }
+    }
+}
+
+private final class TouchInputView: UIView {
+    typealias TouchHandler = (TouchInputView, UITouch, Int32, CGPoint, CGPoint) -> Void
+
+    var onTouch: TouchHandler?
+    private var previousLocations: [ObjectIdentifier: CGPoint] = [:]
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isMultipleTouchEnabled = true
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        isMultipleTouchEnabled = true
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        super.touchesBegan(touches, with: event)
+        for touch in touches {
+            send(touch, action: SOURCE_ENGINE_IOS_TOUCH_DOWN)
+        }
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+        super.touchesMoved(touches, with: event)
+        for touch in touches {
+            send(touch, action: SOURCE_ENGINE_IOS_TOUCH_MOTION)
+        }
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        super.touchesEnded(touches, with: event)
+        for touch in touches {
+            send(touch, action: SOURCE_ENGINE_IOS_TOUCH_UP)
+        }
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+        super.touchesCancelled(touches, with: event)
+        for touch in touches {
+            send(touch, action: SOURCE_ENGINE_IOS_TOUCH_UP)
+        }
+    }
+
+    private func send(_ touch: UITouch, action: Int32) {
+        let key = ObjectIdentifier(touch)
+        let location = touch.location(in: self)
+        let previous = previousLocations[key] ?? location
+        onTouch?(self, touch, action, location, previous)
+
+        if action == SOURCE_ENGINE_IOS_TOUCH_UP {
+            previousLocations.removeValue(forKey: key)
+        } else {
+            previousLocations[key] = location
+        }
     }
 }

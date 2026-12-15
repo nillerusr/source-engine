@@ -29,6 +29,7 @@
 #include "appframework/ilaunchermgr.h"
 
 #include "inputsystem/iinputsystem.h"
+#include "inputsystem/ios_touch_bridge.h"
 #include "tier2/tier2.h"
 
 #include "inputsystem/ButtonCode.h"
@@ -44,7 +45,7 @@
 
 #include "steam/steam_api.h"
 
-#define TOUCH_FINGER_MAX_COUNT 10
+#define TOUCH_FINGER_MAX_COUNT SOURCE_ENGINE_IOS_MAX_TOUCHES
 
 //-----------------------------------------------------------------------------
 // Implementation of the input system

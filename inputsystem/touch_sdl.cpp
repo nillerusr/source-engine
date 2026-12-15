@@ -51,7 +51,7 @@ void CInputSystem::InitializeTouch( void )
 	memset( m_touchAccumX, 0, sizeof(m_touchAccumX) );
 	memset( m_touchAccumY, 0, sizeof(m_touchAccumY) );
 
-	m_bJoystickInitialized = true;
+	m_bTouchInitialized = true;
 	SDL_AddEventWatch(TouchSDLWatcher, this);
 }
 
@@ -66,6 +66,12 @@ void CInputSystem::ShutdownTouch()
 
 bool CInputSystem::GetTouchAccumulators( int fingerId, float &dx, float &dy )
 {
+	if ( fingerId < 0 || fingerId >= TOUCH_FINGER_MAX_COUNT )
+	{
+		dx = dy = 0.f;
+		return false;
+	}
+
 	dx = m_touchAccumX[fingerId];
 	dy = m_touchAccumY[fingerId];
 
@@ -76,7 +82,7 @@ bool CInputSystem::GetTouchAccumulators( int fingerId, float &dx, float &dy )
 
 void CInputSystem::FingerEvent(int eventType, int fingerId, float x, float y, float dx, float dy)
 {
-	if( fingerId >= TOUCH_FINGER_MAX_COUNT )
+	if( fingerId < 0 || fingerId >= TOUCH_FINGER_MAX_COUNT )
 		return;
 
 	if( eventType == IE_FingerUp )
