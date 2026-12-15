@@ -1,37 +1,44 @@
-name: iOS toolchain probe (not an engine build)
+name: iOS ARM64 launcher build
 
 on:
   workflow_dispatch:
     inputs:
       ios_deployment_target:
-        description: Minimum iOS version to check
+        description: Minimum iOS version
         required: true
         default: "18.0"
         type: string
+  push:
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
 
 permissions:
   contents: read
 
 jobs:
-  probe-ios-sdk:
-    name: Check Xcode iOS SDK and ARM64 target
-    runs-on: macos-latest
-    timeout-minutes: 10
+  build-ios-arm64:
+    name: Build unsigned iPhone app
+    runs-on: macos-26-arm64
+    timeout-minutes: 30
     env:
-      IOS_DEPLOYMENT_TARGET: ${{ inputs.ios_deployment_target }}
+      IOS_DEPLOYMENT_TARGET: ${{ inputs.ios_deployment_target || '18.0' }}
+
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
-      - name: Inspect Xcode toolchain
+      - name: Inspect Xcode and iOS SDK
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p build/ios-probe
+          mkdir -p build/ios
           {
-            echo "# iOS toolchain probe"
+            echo "# iOS ARM64 launcher build"
             echo
-            echo "This job checks the hosted Xcode/iOS SDK only. It does not compile Source Engine or produce an IPA."
+            echo "This job builds the initial iOS launcher scaffold. It does not yet embed Source Engine binaries."
             echo
             echo "- Requested iOS deployment target: ${IOS_DEPLOYMENT_TARGET}"
             echo "- Runner architecture: $(uname -m)"
@@ -39,14 +46,14 @@ jobs:
             echo '## Xcode'
             xcodebuild -version
             echo
+            echo '## iPhoneOS SDK'
+            xcrun --sdk iphoneos --show-sdk-version
+            echo
             echo '## Available SDKs'
             xcodebuild -showsdks
-            echo
-            echo "## iPhoneOS SDK version"
-            xcrun --sdk iphoneos --show-sdk-version
-          } | tee build/ios-probe/report.md
+          } | tee build/ios/report.md
 
-      - name: Verify iOS ARM64 UIKit headers
+      - name: Verify iOS ARM64 UIKit/Metal headers
         shell: bash
         run: |
           set -euo pipefail
@@ -54,33 +61,60 @@ jobs:
             -target "arm64-apple-ios${IOS_DEPLOYMENT_TARGET}" \
             -fsyntax-only -x objective-c - <<'OBJC'
           #import <UIKit/UIKit.h>
+          #import <Metal/Metal.h>
           void ios_sdk_probe(UIApplication *application) { (void)application; }
           OBJC
-          echo "ARM64 iOS ${IOS_DEPLOYMENT_TARGET} UIKit header check passed." | tee -a build/ios-probe/report.md
+          echo "ARM64 iOS ${IOS_DEPLOYMENT_TARGET} UIKit/Metal header check passed." | tee -a build/ios/report.md
 
-      - name: Check whether an Xcode app target exists
+      - name: Build unsigned archive
         shell: bash
         run: |
           set -euo pipefail
-          find . -maxdepth 4 \( -name '*.xcodeproj' -o -name '*.xcworkspace' \) -print > build/ios-probe/xcode-projects.txt
-          if [ -s build/ios-probe/xcode-projects.txt ]; then
-            {
-              echo
-              echo '## Xcode projects/workspaces found'
-              cat build/ios-probe/xcode-projects.txt
-            } | tee -a build/ios-probe/report.md
-          else
-            {
-              echo
-              echo '## Xcode projects/workspaces'
-              echo 'None found. The repository currently has no iOS app target, so this workflow cannot build the engine or create an IPA yet.'
-            } | tee -a build/ios-probe/report.md
-          fi
+          rm -rf build/ios/SourceEngineIOS.xcarchive build/ios/Payload build/ios/SourceEngineIOS.ipa
+          xcodebuild \
+            -project ios/SourceEngineIOS.xcodeproj \
+            -scheme SourceEngineIOS \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            -archivePath build/ios/SourceEngineIOS.xcarchive \
+            IPHONEOS_DEPLOYMENT_TARGET="${IOS_DEPLOYMENT_TARGET}" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            archive
 
-      - name: Upload probe report
+      - name: Package unsigned IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          app_path="$(find build/ios/SourceEngineIOS.xcarchive/Products/Applications -name '*.app' -print -quit)"
+          test -n "$app_path"
+          mkdir -p build/ios/Payload
+          cp -R "$app_path" build/ios/Payload/
+          (
+            cd build/ios
+            zip -qry SourceEngineIOS.ipa Payload
+          )
+          installed_app="$(find build/ios/Payload -name '*.app' -print -quit)"
+          {
+            echo
+            echo '## Application'
+            echo "- Bundle: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$installed_app/Info.plist")"
+            echo "- Minimum iOS: $(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$installed_app/Info.plist")"
+            echo "- Executable: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$installed_app/Info.plist")"
+            echo
+            echo '## ARM64 binary'
+          } | tee -a build/ios/report.md
+          executable="$installed_app/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$installed_app/Info.plist")"
+          lipo -archs "$executable" | tee -a build/ios/report.md
+
+      - name: Upload iOS app and report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ios-toolchain-probe
-          path: build/ios-probe/
-          if-no-files-found: warn
+          name: source-engine-ios-arm64
+          path: |
+            build/ios/SourceEngineIOS.ipa
+            build/ios/report.md
+            build/ios/SourceEngineIOS.xcarchive
+          if-no-files-found: error

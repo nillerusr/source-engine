@@ -1,0 +1,142 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+		APP_DELEGATE = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		SCENE_DELEGATE = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
+		VIEW_CONTROLLER = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewController.swift; sourceTree = "<group>"; };
+		METAL_VIEW = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetalView.swift; sourceTree = "<group>"; };
+		INFO_PLIST = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		LAUNCH_STORYBOARD = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
+		APP_SOURCE_GROUP = {isa = PBXGroup; children = (APP_DELEGATE, SCENE_DELEGATE, VIEW_CONTROLLER, METAL_VIEW, INFO_PLIST, LAUNCH_STORYBOARD); sourceTree = "<group>"; };
+		PRODUCT_GROUP = {isa = PBXGroup; children = (PRODUCT_FILE); sourceTree = "<group>"; };
+		MAIN_GROUP = {isa = PBXGroup; children = (APP_SOURCE_GROUP, PRODUCT_GROUP, FRAMEWORKS_GROUP); sourceTree = "<group>"; };
+		FRAMEWORKS_GROUP = {isa = PBXGroup; children = (METALKIT_FRAMEWORK, METAL_FRAMEWORK, UIKIT_FRAMEWORK); sourceTree = "<group>"; };
+		METALKIT_FRAMEWORK = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
+		METAL_FRAMEWORK = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
+		UIKIT_FRAMEWORK = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
+		METALKIT_BUILD = {isa = PBXBuildFile; fileRef = METALKIT_FRAMEWORK; };
+		METAL_BUILD = {isa = PBXBuildFile; fileRef = METAL_FRAMEWORK; };
+		UIKIT_BUILD = {isa = PBXBuildFile; fileRef = UIKIT_FRAMEWORK; };
+		FRAMEWORK_PHASE = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (METALKIT_BUILD, METAL_BUILD, UIKIT_BUILD); runOnlyForDeploymentPostprocessing = 0; };
+		APP_DELEGATE_BUILD = {isa = PBXBuildFile; fileRef = APP_DELEGATE; };
+		SCENE_DELEGATE_BUILD = {isa = PBXBuildFile; fileRef = SCENE_DELEGATE; };
+		VIEW_CONTROLLER_BUILD = {isa = PBXBuildFile; fileRef = VIEW_CONTROLLER; };
+		METAL_VIEW_BUILD = {isa = PBXBuildFile; fileRef = METAL_VIEW; };
+		SOURCES_PHASE = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (APP_DELEGATE_BUILD, SCENE_DELEGATE_BUILD, VIEW_CONTROLLER_BUILD, METAL_VIEW_BUILD); runOnlyForDeploymentPostprocessing = 0; };
+		RESOURCES_PHASE = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (LAUNCH_BUILD); runOnlyForDeploymentPostprocessing = 0; };
+		LAUNCH_BUILD = {isa = PBXBuildFile; fileRef = LAUNCH_STORYBOARD; };
+		TARGET_DEPENDENCIES = {isa = PBXTargetDependency; };
+		APP_NATIVE_TARGET = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = APP_CONFIG_LIST;
+			buildPhases = (SOURCES_PHASE, FRAMEWORK_PHASE, RESOURCES_PHASE);
+			buildRules = ();
+			dependencies = ();
+			name = SourceEngineIOS;
+			productName = SourceEngineIOS;
+			productReference = PRODUCT_FILE;
+			productType = "com.apple.product-type.application";
+		};
+		PRODUCT_FILE = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SourceEngineIOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		DEBUG_CONFIG = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				INFOPLIST_FILE = SourceEngineIOS/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.nillersur.sourceengine.ios;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1";
+				VALID_ARCHS = "arm64";
+			};
+			name = Debug;
+		};
+		RELEASE_CONFIG = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				INFOPLIST_FILE = SourceEngineIOS/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.nillersur.sourceengine.ios;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1";
+				VALID_ARCHS = "arm64";
+			};
+			name = Release;
+		};
+		PROJECT_DEBUG_CONFIG = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		PROJECT_RELEASE_CONFIG = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+			};
+			name = Release;
+		};
+		APP_CONFIG_LIST = {isa = XCConfigurationList; buildConfigurations = (DEBUG_CONFIG, RELEASE_CONFIG); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		PROJECT_CONFIG_LIST = {isa = XCConfigurationList; buildConfigurations = (PROJECT_DEBUG_CONFIG, PROJECT_RELEASE_CONFIG); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		PROJECT_OBJECT = {
+			isa = PBXProject;
+			attributes = {LastSwiftUpdateCheck = 1600; LastUpgradeCheck = 1600; TargetAttributes = {APP_NATIVE_TARGET = {CreatedOnToolsVersion = 16.0;};}; };
+			buildConfigurationList = PROJECT_CONFIG_LIST;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (en, Base);
+			mainGroup = MAIN_GROUP;
+			productRefGroup = PRODUCT_GROUP;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (APP_NATIVE_TARGET);
+		};
+	};
+	rootObject = PROJECT_OBJECT;
+}

@@ -40,6 +40,16 @@ This project is using waf buildsystem. If you have waf-related questions look ht
 - [Building instructions(EN)](https://github.com/nillerusr/source-engine/wiki/Source-Engine-(EN))
 - [Building instructions(RU)](https://github.com/nillerusr/source-engine/wiki/Source-Engine-(RU))
 
+# iOS
+
+The iOS build is an ARM64 iPhone launcher scaffold for iOS 18.0. It currently provides a UIKit
+landscape application, a Metal view, and initial on-screen touch controls. It does not contain
+Half-Life 2 data or embed the Source Engine binaries yet.
+
+The **iOS ARM64 launcher build** GitHub Actions workflow creates an unsigned IPA and build report.
+Unsigned IPA files require local signing or a signing service before they can be installed on an
+iPhone.
+
 # Support me
 BTC: `bc1qnjq92jj9uqjtafcx2zvnwd48q89hgtd6w8a6na`
 
