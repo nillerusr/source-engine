@@ -8,6 +8,14 @@ on:
         required: true
         default: "18.0"
         type: string
+      runner:
+        description: macOS GitHub-hosted runner image
+        required: true
+        default: macos-15
+        type: choice
+        options:
+          - macos-15
+          - macos-latest
   push:
     paths:
       - "ios/**"
@@ -22,7 +30,7 @@ permissions:
 jobs:
   build-ios-arm64:
     name: Build unsigned iPhone app
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 30
     env:
       IOS_DEPLOYMENT_TARGET: ${{ inputs.ios_deployment_target || '18.0' }}
