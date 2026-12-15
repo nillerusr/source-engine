@@ -79,12 +79,12 @@ jobs:
             -configuration Release \
             -sdk iphoneos \
             -arch arm64 \
-            -derivedDataPath build/ios/SDLDerived \
+            -buildDir build/ios/SDLBuild \
             IPHONEOS_DEPLOYMENT_TARGET="${IOS_DEPLOYMENT_TARGET}" \
             CODE_SIGNING_ALLOWED=NO
-          test -d build/ios/SDLDerived/Build/Products/Release-iphoneos/SDL2.framework
+          test -d build/ios/SDLBuild/Release-iphoneos/SDL2.framework
           echo "SDL2 iOS ARM64 framework build passed." | tee -a build/ios/report.md
-          lipo -archs build/ios/SDLDerived/Build/Products/Release-iphoneos/SDL2.framework/SDL2 | tee -a build/ios/report.md
+          lipo -archs build/ios/SDLBuild/Release-iphoneos/SDL2.framework/SDL2 | tee -a build/ios/report.md
 
       - name: Compile Source Engine input system for iOS
         shell: bash
