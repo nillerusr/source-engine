@@ -10,6 +10,7 @@
 
 #include "cmaterialsystem.h"
 
+#include <dlfcn.h>
 #include "colorspace.h"
 #include "materialsystem/materialsystem_config.h"
 #include "IHardwareConfigInternal.h"

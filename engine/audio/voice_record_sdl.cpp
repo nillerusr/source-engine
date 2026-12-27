@@ -15,7 +15,7 @@
 #include "tier0/threadtools.h"
 
 #include <assert.h>
-#include <SDL_audio.h>
+#include <SDL3/SDL_audio.h>
 
 #define RECORDING_BUFFER_SECONDS 3
 #define SAMPLE_COUNT 2048
@@ -103,17 +103,21 @@ private:
 private:
 
 	SDL_AudioDeviceID m_Device;
+	SDL_AudioStream *m_Stream;
 	AudioBuf m_AudioBuffer;
 };
 
-void audioRecordingCallback( void *userdata, uint8 *stream, int len )
+void audioRecordingCallback( void *userdata, SDL_AudioStream *stream, int additional_amount, int total_amount )
 {
 	VoiceRecord_SDL *voice = (VoiceRecord_SDL*)userdata;
-	voice->RenderBuffer( (char*)stream, len );
+	if (additional_amount > 0) {
+		uint8 *buffer = (uint8 *)SDL_malloc(additional_amount);
+		if (buffer) { int got = SDL_GetAudioStreamData(stream, buffer, additional_amount); if (got > 0) voice->RenderBuffer((char*)buffer, got); SDL_free(buffer); }
+	}
 }
 
 VoiceRecord_SDL::VoiceRecord_SDL() :
-m_nSampleRate( 0 ) ,m_Device( 0 )
+m_nSampleRate( 0 ) ,m_Device( 0 ), m_Stream( NULL )
 {
 	m_AudioBuffer.data = NULL;
 	m_AudioBuffer.readPtr = NULL;
@@ -143,7 +147,7 @@ bool VoiceRecord_SDL::RecordStart()
 	if ( !m_Device )
 		return false;
 
-	SDL_PauseAudioDevice( m_Device, SDL_FALSE );
+	SDL_ResumeAudioDevice( m_Device );
 
 	return true;
 }
@@ -153,7 +157,7 @@ void VoiceRecord_SDL::RecordStop()
 {
 	// Stop capturing.
 	if ( m_Device )
-		SDL_PauseAudioDevice( m_Device, SDL_TRUE );
+		SDL_PauseAudioDevice( m_Device );
 
 	// Release the capture buffer interface and any other resources that are no
 	// longer needed
@@ -166,14 +170,14 @@ bool VoiceRecord_SDL::InitalizeInterfaces()
 	SDL_AudioSpec desiredRecordingSpec;
 	SDL_zero(desiredRecordingSpec);
 	desiredRecordingSpec.freq = m_nSampleRate;
-	desiredRecordingSpec.format = AUDIO_S16;
+	desiredRecordingSpec.format = SDL_AUDIO_S16LE;
 	desiredRecordingSpec.channels = 1;
-	desiredRecordingSpec.samples = SAMPLE_COUNT;
-	desiredRecordingSpec.callback = audioRecordingCallback;
-	desiredRecordingSpec.userdata = (void*)this;
+
 
 	//Open recording device
-	m_Device = SDL_OpenAudioDevice( NULL, SDL_TRUE, &desiredRecordingSpec, &m_ReceivedRecordingSpec, 0 );
+	m_Stream = SDL_OpenAudioDeviceStream( SDL_AUDIO_DEVICE_DEFAULT_RECORDING, &desiredRecordingSpec, audioRecordingCallback, this );
+	m_Device = m_Stream ? SDL_GetAudioStreamDevice(m_Stream) : 0;
+	m_ReceivedRecordingSpec = desiredRecordingSpec;
 
 	if( m_Device != 0 )
 	{
@@ -211,9 +215,7 @@ bool VoiceRecord_SDL::Init(int sampleRate)
 
 void VoiceRecord_SDL::ReleaseInterfaces()
 {
-	if( m_Device != 0 )
-		SDL_CloseAudioDevice( m_Device );
-
+	if ( m_Stream ) { SDL_DestroyAudioStream( m_Stream ); m_Stream = NULL; }
 	m_Device = 0;
 }
 

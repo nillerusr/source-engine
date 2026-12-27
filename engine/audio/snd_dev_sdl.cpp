@@ -19,7 +19,7 @@
 #define _STDINT_H_ 1
 #endif
 
-#include "SDL.h"
+#include <SDL3/SDL.h>
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -86,8 +86,9 @@ public:
 
 private:
 	SDL_AudioDeviceID m_devId;
+	SDL_AudioStream *m_stream;
 
-	static void SDLCALL AudioCallbackEntry(void *userdata, Uint8 * stream, int len);
+	static void SDLCALL AudioCallbackEntry(void *userdata, SDL_AudioStream *stream, int additional_amount, int total_amount);
 	void AudioCallback(Uint8 *stream, int len);
 
 	void	OpenWaveOut( void );
@@ -102,6 +103,11 @@ private:
 	int			m_pauseCount;
 	int			m_readPos;
 	int			m_partialWrite;
+	// Monotonic count of bytes handed from the ring buffer to the SDL
+	// audio stream.  Used for GetOutputPosition(): the ring buffer is only
+	// ~0.37s long, so wrapping m_readPos loses wraps when the main thread
+	// stalls (e.g. during map load) and the sound clock falls behind.
+	unsigned int	m_totalBytesWritten;
 
 	// Memory for the wave data
 	uint8_t		*m_pBuffer;
@@ -115,6 +121,7 @@ static CAudioDeviceSDLAudio *g_wave = NULL;
 CAudioDeviceSDLAudio::CAudioDeviceSDLAudio()
 {
 	m_devId = 0;
+	m_stream = NULL;
 }
 
 //-----------------------------------------------------------------------------
@@ -165,6 +172,7 @@ bool CAudioDeviceSDLAudio::Init( void )
 	m_pBuffer = NULL;
 	m_readPos = 0;
 	m_partialWrite = 0;
+	m_totalBytesWritten = 0;
 	m_devId = 0;
 
 	OpenWaveOut();
@@ -225,7 +233,7 @@ void CAudioDeviceSDLAudio::OpenWaveOut( void )
 
 	if (!SDL_WasInit(SDL_INIT_AUDIO))
 	{
-		if (SDL_InitSubSystem(SDL_INIT_AUDIO))
+		if (!SDL_InitSubSystem(SDL_INIT_AUDIO))
 			SDLAUDIO_FAIL("SDL_InitSubSystem(SDL_INIT_AUDIO)");
 	}
 
@@ -237,21 +245,18 @@ void CAudioDeviceSDLAudio::OpenWaveOut( void )
 	SDL_AudioSpec desired, obtained;
 	memset(&desired, '\0', sizeof (desired));
 	desired.freq = SOUND_DMA_SPEED;
-	desired.format = AUDIO_S16SYS;
+	desired.format = SDL_AUDIO_S16;
 	desired.channels = 2;
-	desired.samples = 2048;
-	desired.callback = &CAudioDeviceSDLAudio::AudioCallbackEntry;
-	desired.userdata = this;
-	m_devId = SDL_OpenAudioDevice(NULL, 0, &desired, &obtained, SDL_AUDIO_ALLOW_ANY_CHANGE);
-
-	if (!m_devId)
-		SDLAUDIO_FAIL("SDL_OpenAudioDevice()");
+	m_stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &desired, &CAudioDeviceSDLAudio::AudioCallbackEntry, this);
+	if (!m_stream) SDLAUDIO_FAIL("SDL_OpenAudioDeviceStream()");
+	m_devId = SDL_GetAudioStreamDevice(m_stream);
+	obtained = desired;
 
 	#undef SDLAUDIO_FAIL
 
 	// We're now ready to feed audio data to SDL!
 	AllocateOutputBuffers();
-	SDL_PauseAudioDevice(m_devId, 0);
+	SDL_ResumeAudioDevice(m_devId);
 
 #if defined( BINK_VIDEO ) && defined( LINUX )
 	// Tells Bink to use SDL for its audio decoding
@@ -269,11 +274,8 @@ void CAudioDeviceSDLAudio::OpenWaveOut( void )
 void CAudioDeviceSDLAudio::CloseWaveOut( void ) 
 { 
 	// none of these SDL_* functions are available to call if this is false.
-	if (m_devId)
-	{
-		SDL_CloseAudioDevice(m_devId);
-		m_devId = 0;
-	}
+	if (m_stream) { SDL_DestroyAudioStream(m_stream); m_stream = NULL; }
+	m_devId = 0;
 	SDL_QuitSubSystem(SDL_INIT_AUDIO);
 	FreeOutputBuffers();
 }
@@ -289,6 +291,7 @@ void CAudioDeviceSDLAudio::AllocateOutputBuffers()
 	memset(m_pBuffer, '\0', nBufferSize);
 	m_readPos = 0;
 	m_partialWrite = 0;
+	m_totalBytesWritten = 0;
 	m_deviceSampleCount = nBufferSize / DeviceSampleBytes();
 }
 
@@ -328,9 +331,15 @@ int CAudioDeviceSDLAudio::PaintBegin( float mixAheadTime, int soundtime, int pai
 	return endtime;
 }
 
-void CAudioDeviceSDLAudio::AudioCallbackEntry(void *userdata, Uint8 *stream, int len)
+void CAudioDeviceSDLAudio::AudioCallbackEntry(void *userdata, SDL_AudioStream *stream, int additional_amount, int total_amount)
 {
-	((CAudioDeviceSDLAudio *) userdata)->AudioCallback(stream, len);
+	CAudioDeviceSDLAudio *self = (CAudioDeviceSDLAudio *)userdata;
+	if (additional_amount <= 0) return;
+	Uint8 *buffer = (Uint8 *)SDL_malloc(additional_amount);
+	if (!buffer) return;
+	self->AudioCallback(buffer, additional_amount);
+	SDL_PutAudioStreamData(stream, buffer, additional_amount);
+	SDL_free(buffer);
 }
 
 void CAudioDeviceSDLAudio::AudioCallback(Uint8 *stream, int len)
@@ -387,6 +396,13 @@ void CAudioDeviceSDLAudio::AudioCallback(Uint8 *stream, int len)
 	m_partialWrite += totalWriteable;
 	m_buffersSent += m_partialWrite / WAV_BUFFER_SIZE;
 	m_partialWrite %= WAV_BUFFER_SIZE;
+
+	// Monotonic byte count used by GetOutputPosition().  The ring buffer
+	// pointer (m_readPos) wraps every 64K (~0.37s); if the main thread is
+	// stalled longer than that (map load, etc) GetSoundTime() can no longer
+	// detect the wrap and the sound clock falls behind, eventually silencing
+	// all mixing.  Accumulate unbounded instead.
+	m_totalBytesWritten += ( unsigned int )totalWriteable;
 }
 
 
@@ -408,7 +424,7 @@ void CAudioDeviceSDLAudio::PaintEnd( void )
 
 int CAudioDeviceSDLAudio::GetOutputPosition( void )
 {
-	return (m_readPos >> SAMPLE_16BIT_SHIFT)/DeviceChannels();
+	return ( m_totalBytesWritten >> SAMPLE_16BIT_SHIFT ) / DeviceChannels();
 }
 
 
@@ -421,7 +437,7 @@ void CAudioDeviceSDLAudio::Pause( void )
 	if (m_pauseCount == 1)
 	{
 		debugsdl("SDLAUDIO: PAUSE\n");
-		SDL_PauseAudioDevice(m_devId, 1);
+		SDL_PauseAudioDevice(m_devId);
 	}
 }
 
@@ -434,7 +450,7 @@ void CAudioDeviceSDLAudio::UnPause( void )
 		if (m_pauseCount == 0)
 		{
 			debugsdl("SDLAUDIO: UNPAUSE\n");
-			SDL_PauseAudioDevice(m_devId, 0);
+			SDL_ResumeAudioDevice(m_devId);
 		}
 	}
 }

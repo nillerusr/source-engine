@@ -19,7 +19,7 @@ GNU General Public License for more details.
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-#include <SDL_hints.h>
+#include <SDL3/SDL_hints.h>
 #include "tier0/dbg.h"
 #include "tier0/threadtools.h"
 

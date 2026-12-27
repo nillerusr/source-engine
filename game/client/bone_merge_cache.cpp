@@ -81,6 +81,28 @@ void CBoneMergeCache::UpdateCache()
 			for ( int i = 0; i < m_pOwnerHdr->numbones(); i++ )
 			{
 				int parentBoneIndex = Studio_BoneIndexByName( m_pFollowHdr, pOwnerBones[i].pszName() );
+				// Fallback: match on the last dotted segment of the bone name.
+				// Weapon viewmodels use different prefixes than the arms model
+				// ("ValveBiped.Bip01_L_Hand" vs "Bip01_L_Hand" vs
+				// "Crossbow_model.Bip01_L_Hand"), so strip the prefix and match
+				// the common suffix.
+				if ( parentBoneIndex < 0 )
+				{
+					const char *pszOwnerName = pOwnerBones[i].pszName();
+					const char *pszOwnerSuffix = Q_strrchr( pszOwnerName, '.' );
+					pszOwnerSuffix = pszOwnerSuffix ? pszOwnerSuffix + 1 : pszOwnerName;
+					for ( int j = 0; j < m_pFollowHdr->numbones(); j++ )
+					{
+						const char *pszFollowName = m_pFollowHdr->pBone( j )->pszName();
+						const char *pszFollowSuffix = Q_strrchr( pszFollowName, '.' );
+						pszFollowSuffix = pszFollowSuffix ? pszFollowSuffix + 1 : pszFollowName;
+						if ( Q_stricmp( pszOwnerSuffix, pszFollowSuffix ) == 0 )
+						{
+							parentBoneIndex = j;
+							break;
+						}
+					}
+				}
 				if ( parentBoneIndex < 0 )
 					continue;
 

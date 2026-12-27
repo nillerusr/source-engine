@@ -77,6 +77,13 @@ public:
 		float defaultValue ) const;
 	bool CallCustomEntityHook( const char *kind, const char *name, const char *callback,
 		int entityIndex, float damage = -1.0f, int attackerIndex = -1, bool *boolResult = NULL );
+
+	// Scripted weapon/entity method invocation with a game-provided userdata
+	// for `self` (hlsbpp-style `SWEP:PrimaryAttack()` etc). pushEntityFn must
+	// leave one value on the Lua stack; it receives the entity index + ctx.
+	typedef void (*LuaPushEntityFn_t)( lua_State *state, int entityIndex, void *ctx );
+	bool CallScriptedMethod( const char *kind, const char *name, const char *method,
+		int entityIndex, LuaPushEntityFn_t pushEntityFn, void *ctx, bool *boolResult = NULL );
 	bool EntityTakeDamage( CBaseEntity *entity, const CTakeDamageInfo &info );
 	bool HasPermission( const char *permission ) const;
 	void OnLuaInstruction();

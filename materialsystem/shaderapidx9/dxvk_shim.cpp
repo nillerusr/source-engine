@@ -14,7 +14,7 @@
 
 #include "tier0/basetypes.h"
 
-#include <SDL.h>
+#include <SDL3/SDL.h>
 
 // togl used to hand back the client area of the platform window.
 // DXVK's SDL2 WSI treats the HWND as an SDL_Window*, which is exactly what

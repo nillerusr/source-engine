@@ -19,6 +19,7 @@
 #include "studiorendercontext.h"
 #include "tier2/tier2.h"
 #include "tier0/vprof.h"
+#include "icvar.h"
 
 //#define PROFILE_STUDIO VPROF
 #define PROFILE_STUDIO
@@ -2941,6 +2942,21 @@ int CStudioRender::R_StudioDrawPoints( IMatRenderContext *pRenderContext, int sk
 //	int* pIndices = (int*)_alloca( m_pSubModel->nummeshes * sizeof(int) ); 
 //	int numMeshes = SortMeshes( pIndices, ppMaterials, pskinref, vforward, r_origin );
 
+	// When a custom arms viewmodel is configured (cl_arms_model), hide the
+	// built-in hands that weapon viewmodels carry. Their materials live under
+	// models/weapons/v_hand/ (v_hand_sheet etc.) while the weapon body uses
+	// the weapon's own material folder. Evaluate once per draw call (the
+	// convar is set by the server when a player picks a custom arms model).
+	// Note: pszName() returns the path without a "models/" prefix and may use
+	// either '/' or '\\' separators, e.g. "weapons/v_physcannon.mdl".
+	static ConVarRef s_clArmsModel( "cl_arms_model", true );
+	const char *pszDrawModelName = m_pStudioHdr ? m_pStudioHdr->pszName() : NULL;
+	bool bIsWeaponViewModel = pszDrawModelName &&
+		( Q_stristr( pszDrawModelName, "weapons/v_" ) || Q_stristr( pszDrawModelName, "weapons\\v_" ) );
+	const bool s_bHideWeaponHandMeshes = s_clArmsModel.IsValid() &&
+		s_clArmsModel.GetString()[0] != '\0' &&
+		bIsWeaponViewModel;
+
 	// draw each mesh
 	for ( i = 0; i < m_pSubModel->nummeshes; ++i)
 	{
@@ -2960,6 +2976,25 @@ int CStudioRender::R_StudioDrawPoints( IMatRenderContext *pRenderContext, int sk
 		IMaterial* pMaterial = R_StudioSetupSkinAndLighting( pRenderContext, pskinref[ pmesh->material ], ppMaterials, materialFlags, pClientEntity, pColorMeshes, lighting );
 		if ( !pMaterial )
 			continue;
+
+		// When a custom arms viewmodel is configured (cl_arms_model), hide the
+		// built-in hands that weapon viewmodels carry. Their materials live under
+		// models/weapons/v_hand/ (v_hand_sheet etc.) while the weapon body uses
+		// the weapon's own material folder.
+		if ( s_bHideWeaponHandMeshes )
+		{
+			const char *pszMatName = pMaterial->GetName();
+			// Match any hand mesh: "v_hand" covers all stock HL2 viewmodel
+			// hands (v_hand_sheet); "_hand" as a looser fallback in case a
+			// custom/modded viewmodel names its hands differently. Case
+			// insensitive: some VPK paths are stored uppercase ("Weapons/").
+			bool bHide = pszMatName &&
+				( Q_stristr( pszMatName, "v_hand" ) || Q_stristr( pszMatName, "/hand" ) || Q_stristr( pszMatName, "_hand" ) );
+			if ( bHide )
+			{
+				continue;
+			}
+		}
 
 #ifdef _DEBUG
 		char const *materialName = pMaterial->GetName();

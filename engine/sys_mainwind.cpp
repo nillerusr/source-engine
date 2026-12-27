@@ -5,8 +5,7 @@
 //===========================================================================//
 #if defined( USE_SDL )
 #undef PROTECTED_THINGS_ENABLE
-#include "SDL.h"
-#include "SDL_syswm.h"
+#include <SDL3/SDL.h>
 
 #if defined( OSX )
 #define DONT_DEFINE_BOOL
@@ -1560,27 +1559,15 @@ void *CGame::GetMainWindowPlatformSpecificHandle( void )
 #ifdef WIN32
 	return (void*)m_hWindow;
 #else
-	SDL_SysWMinfo pInfo;
-	SDL_VERSION( &pInfo.version );
-	if ( !SDL_GetWindowWMInfo( (SDL_Window*)m_pSDLWindow, &pInfo ) )
-	{
-		Error( "Fatal Error: Unable to get window info from SDL." );
-		return NULL;
-	}
-
+	// SDL3 no longer exposes SDL_SysWMinfo on Android/Linux. The engine only
+	// needs the native handle on Windows and Cocoa.
 #ifdef OSX
-	id nsWindow = (id)pInfo.info.cocoa.window;
-	SEL selector = sel_registerName("windowRef");
-	id windowRef = ((id(*)(id, SEL))objc_msgSend)( nsWindow, selector );
-	return windowRef;
+	return NULL;
 #else
-	// Not used on Linux.
 	return NULL;
 #endif
-
-#endif // !WIN32
+#endif
 }
-
 
 void** CGame::GetMainWindowAddress( void )
 {
@@ -1600,19 +1587,18 @@ void CGame::GetDesktopInfo( int &width, int &height, int &refreshrate )
 	refreshrate = 0;
 
 	// Go through all the displays and return the size of the largest.
-	for( int i = 0; i < SDL_GetNumVideoDisplays(); i++ )
+	int displayCount = 0;
+	SDL_DisplayID *displayIDs = SDL_GetDisplays(&displayCount);
+	for ( int i = 0; i < displayCount; i++ )
 	{
 		SDL_Rect rect;
-
-		if ( !SDL_GetDisplayBounds( i, &rect ) )
+		if ( SDL_GetDisplayBounds( displayIDs[i], &rect ) )
 		{
 			if ( ( rect.w > width ) || ( ( rect.w == width ) && ( rect.h > height ) ) )
-			{
-				width = rect.w;
-				height = rect.h;
-			}
+			{ width = rect.w; height = rect.h; }
 		}
 	}
+	SDL_free(displayIDs);
 #else
 	// order of initialization means that this might get called early.  In that case go ahead and grab the current
 	// screen window and setup based on that.
@@ -1639,12 +1625,14 @@ void CGame::UpdateDesktopInformation( )
 	static ConVarRef sdl_displayindex( "sdl_displayindex" );
 	int displayIndex = sdl_displayindex.IsValid() ? sdl_displayindex.GetInt() : 0;
 
-	SDL_DisplayMode mode;
-	SDL_GetDesktopDisplayMode( displayIndex, &mode );
-
-	m_iDesktopWidth = mode.w;
-	m_iDesktopHeight = mode.h;
-	m_iDesktopRefreshRate = mode.refresh_rate;
+	const SDL_DisplayMode *mode = NULL;
+	int displayCount = 0;
+	SDL_DisplayID *displayIDs = SDL_GetDisplays(&displayCount);
+	if (displayCount > 0) mode = SDL_GetDesktopDisplayMode(displayIDs[(displayIndex >= 0 && displayIndex < displayCount) ? displayIndex : 0]);
+	if (mode) { m_iDesktopWidth = mode->w;
+	m_iDesktopHeight = mode->h;
+	m_iDesktopRefreshRate = (int)mode->refresh_rate; }
+	SDL_free(displayIDs);
 #else
 	HDC dc = ::GetDC( m_hWindow );
 	m_iDesktopWidth = ::GetDeviceCaps(dc, HORZRES);

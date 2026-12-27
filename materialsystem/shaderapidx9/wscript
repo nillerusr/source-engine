@@ -84,7 +84,7 @@ def build(bld):
 
 	if bld.env.DXVK:
 		libs.remove('togl')
-		libs += ['SDL2']
+		libs += ['SDL3']
 		linkflags += ['-L' + bld.srcnode.abspath() + '/lib/android/aarch64', '-ldxvk_d3d9']
 
 	if bld.env.DEST_OS == 'android':

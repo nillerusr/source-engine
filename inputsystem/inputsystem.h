@@ -147,7 +147,7 @@ public:
 
 	struct JoystickInfo_t
 	{
-		void *m_pDevice;  // Really an SDL_GameController*, NULL if not present.
+		void *m_pDevice;  // Really an SDL_Gamepad*, NULL if not present.
 		void *m_pHaptic;  // Really an SDL_Haptic*
 		float m_fCurrentRumble;
 		bool m_bRumbleEnabled;

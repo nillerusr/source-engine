@@ -7,10 +7,10 @@
 //=============================================================================//
 
 #ifdef USE_SDL
-#include "SDL.h"
-#include "SDL_opengl.h"
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_opengl.h>
 #if defined( DXVK_NATIVE )
-#include "SDL_vulkan.h"
+#include <SDL3/SDL_vulkan.h>
 #endif
 #endif
 
@@ -426,6 +426,23 @@ void* CreateSDLMgr()
 	return (void *)g_pLauncherMgr;
 }
 
+static int GetSDLDisplayCount()
+{
+	int count = 0;
+	SDL_DisplayID *ids = SDL_GetDisplays(&count);
+	SDL_free(ids);
+	return count;
+}
+
+static SDL_DisplayID GetSDLDisplayID(int index)
+{
+	int count = 0;
+	SDL_DisplayID *ids = SDL_GetDisplays(&count);
+	SDL_DisplayID id = (count > 0) ? ids[(index >= 0 && index < count) ? index : 0] : 0;
+	SDL_free(ids);
+	return id;
+}
+
 // Display index where we are currently fullscreen on (or -1).
 ConVar sdl_displayindex_fullscreen( "sdl_displayindex_fullscreen", "-1", FCVAR_HIDDEN );
 
@@ -435,7 +452,7 @@ static void sdl_displayindex_changed( IConVar *pConVar, const char *pOldString, 
 ConVar sdl_displayindex( "sdl_displayindex", "0", FCVAR_HIDDEN, "SDL fullscreen display index.", sdl_displayindex_changed );
 static void sdl_displayindex_changed( IConVar *pConVar, const char *pOldString, float flOldValue )
 {
-	int NumVideoDisplays = SDL_GetNumVideoDisplays();
+	int NumVideoDisplays = GetSDLDisplayCount();
 
 	if ( ( sdl_displayindex.GetInt() < 0 ) || ( sdl_displayindex.GetInt() >= NumVideoDisplays ) )
 	{
@@ -454,11 +471,11 @@ static int GetLargestDisplaySize( int& Width, int& Height )
 	Width = 640;
 	Height = 480;
 
-	for ( int i = 0; i < SDL_GetNumVideoDisplays(); i++ )
+	for ( int i = 0; i < GetSDLDisplayCount(); i++ )
 	{
 		SDL_Rect rect = { 0, 0, 0, 0 };
 
-		SDL_GetDisplayBounds( i, &rect );
+		SDL_GetDisplayBounds( GetSDLDisplayID(i), &rect );
 
 		if ( ( rect.w > Width ) || ( ( rect.w == Width ) && ( rect.h > Height ) ) )
 		{
@@ -476,24 +493,24 @@ CON_COMMAND( grab_window, "grab/ungrab window." )
 {
 	if ( g_pLauncherMgr && g_pLauncherMgr->GetWindowRef() )
 	{
-		SDL_bool bGrab;
+		bool bGrab;
 		SDL_Window *pWindow = ( SDL_Window * )g_pLauncherMgr->GetWindowRef();
 
 		if ( args.ArgC() >= 2 )
 		{
-			bGrab = ( args[ 1 ][ 0 ] == '1' ) ? SDL_TRUE : SDL_FALSE;
+			bGrab = ( args[ 1 ][ 0 ] == '1' ) ? true : false;
 		}
 		else
 		{
-			bGrab = SDL_GetWindowGrab( pWindow ) ? SDL_FALSE : SDL_TRUE;
+			bGrab = SDL_GetWindowMouseGrab( pWindow ) ? false : true;
 		}
 
 		g_pLauncherMgr->SetForbidMouseGrab( !bGrab );
 
-		if ( bGrab != SDL_GetWindowGrab( pWindow ) )
+		if ( bGrab != SDL_GetWindowMouseGrab( pWindow ) )
 		{
 			Msg( "SetWindowGrab( %s )\n", bGrab ? "true" : "false" );
-			SDL_SetWindowGrab( pWindow, bGrab );
+			SDL_SetWindowMouseGrab( pWindow, bGrab );
 
 			// force non-fullscreen windows to the foreground if grabbed, so you can't
 			//  get your mouse locked to something in the background.
@@ -823,7 +840,7 @@ bool CSDLMgr::CreateHiddenGameWindow( const char *pTitle, int width, int height 
 	// Set up GL context...
 	const int *attrib = m_pixelFormatAttribs;
 	for (int i = 0; i < m_pixelFormatAttribCount; i++, attrib += 2)
-		SDL_GL_SetAttribute((SDL_GLattr) attrib[0], attrib[1]);
+		SDL_GL_SetAttribute((SDL_GLAttr) attrib[0], attrib[1]);
 #endif
 
 	// no window yet? Create one now!
@@ -838,7 +855,8 @@ bool CSDLMgr::CreateHiddenGameWindow( const char *pTitle, int width, int height 
 #elif defined( DX_TO_GL_ABSTRACTION )
 	flags |= SDL_WINDOW_OPENGL;
 #endif
-	m_Window = SDL_CreateWindow( pTitle, x, y, width, height, flags );
+	m_Window = SDL_CreateWindow( pTitle, width, height, (SDL_WindowFlags)flags );
+	if ( m_Window ) SDL_SetWindowPosition( m_Window, x, y );
 
 	if (m_Window == NULL)
 		Error( "Failed to create SDL window: %s", SDL_GetError() );
@@ -971,7 +989,7 @@ PseudoGLContextPtr CSDLMgr::CreateExtraContext()
 
 	const int *attrib = m_pixelFormatAttribs;
 	for (int i = 0; i < m_pixelFormatAttribCount; i++, attrib += 2)
-		SDL_GL_SetAttribute((SDL_GLattr) attrib[0], attrib[1]);
+		SDL_GL_SetAttribute((SDL_GLAttr) attrib[0], attrib[1]);
 
 	return (PseudoGLContextPtr) SDL_GL_CreateContext(m_Window);
 }
@@ -988,7 +1006,7 @@ void CSDLMgr::DeleteContext( PseudoGLContextPtr hContext )
 		{
 			SDL_GL_MakeCurrent(m_Window, hContext);
 		}
-		SDL_GL_DeleteContext((SDL_GLContext) hContext);
+		SDL_GL_DestroyContext((SDL_GLContext) hContext);
 	}
 }
 
@@ -1174,21 +1192,21 @@ void CSDLMgr::OnFrameRendered()
 #endif
 		m_bRawInput = !m_bCursorVisible && rawinput.IsValid() && rawinput.GetBool();
 
-		SDL_bool bWindowGrab = !m_bCursorVisible ? SDL_TRUE : SDL_FALSE;
-		SDL_bool bRelativeMouseMode = bWindowGrab;
+		bool bWindowGrab = !m_bCursorVisible ? true : false;
+		bool bRelativeMouseMode = bWindowGrab;
 
 		if ( !m_bRawInput )
 		{
 			if ( m_bForbidMouseGrab )
-				bWindowGrab = SDL_FALSE;
+				bWindowGrab = false;
 
-			bRelativeMouseMode = SDL_FALSE;
+			bRelativeMouseMode = false;
 		}
 
-		SDL_SetWindowGrab( m_Window, bWindowGrab );
-		SDL_SetRelativeMouseMode( bRelativeMouseMode );
+		SDL_SetWindowMouseGrab( m_Window, bWindowGrab );
+		SDL_SetWindowRelativeMouseMode( m_Window, bRelativeMouseMode );
 
-		SDL_ShowCursor( m_bCursorVisible ? 1 : 0 );
+		( m_bCursorVisible ? SDL_ShowCursor() : SDL_HideCursor() );
 
 		// force non-fullscreen windows to the foreground if grabbed, so you can't get your mouse locked to something in the background.
 		if ( bWindowGrab && !m_bFullScreen )
@@ -1483,29 +1501,26 @@ void CSDLMgr::SetWindowFullScreen( bool bFullScreen, int nWidth, int nHeight )
 
 	if ( bFullScreen )
 	{
-		if ( SDL_GetDesktopDisplayMode( displayIndex, &mode ) != 0 )
-		{
-			Assert( 0 );
-			SDL_GetDesktopDisplayMode( 0, &mode );
-		}
+		const SDL_DisplayMode *desktopMode = SDL_GetDesktopDisplayMode( GetSDLDisplayID(displayIndex) );
+		if ( desktopMode ) mode = *desktopMode; else memset(&mode, 0, sizeof(mode));
 
-		mode.format = (Uint32)SDL_PIXELFORMAT_RGBX8888;
+		mode.format = SDL_PIXELFORMAT_RGBX8888;
 
 		m_flMouseXScale = ( float )nWidth / ( float )mode.w;
 		m_flMouseYScale = ( float )nHeight / ( float )mode.h;
 	}
 	else
 	{
-		mode.format = ( Uint32 )SDL_PIXELFORMAT_RGBX8888;
+		mode.format = SDL_PIXELFORMAT_RGBX8888;
+		mode.displayID = GetSDLDisplayID(displayIndex);
 		mode.refresh_rate = 0;
 		mode.w = nWidth;
 		mode.h = nHeight;
-		mode.driverdata = 0;
 		m_flMouseXScale = 1.0f;
 		m_flMouseYScale = 1.0f;
 	}
 
-	SDL_SetWindowDisplayMode( m_Window, &mode );
+	SDL_SetWindowFullscreenMode( m_Window, &mode );
 
 	if ( ( m_bFullScreen != bFullScreen ) ||
 		 ( bFullScreen && ( sdl_displayindex_fullscreen.GetInt() != displayIndex ) ) )
@@ -1516,11 +1531,11 @@ void CSDLMgr::SetWindowFullScreen( bool bFullScreen, int nWidth, int nHeight )
 			int y = 0;
 
 			// If we have more than one display, center the window in the one we've been assigned to.
-			if ( SDL_GetNumVideoDisplays() > 1 )
+			if ( GetSDLDisplayCount() > 1 )
 			{
 				SDL_Rect rect = { 0, 0, 0, 0 };
 
-				SDL_GetDisplayBounds( displayIndex, &rect );
+				SDL_GetDisplayBounds( GetSDLDisplayID(displayIndex), &rect );
 
 				x = rect.x;
 				y = rect.y;
@@ -1530,7 +1545,7 @@ void CSDLMgr::SetWindowFullScreen( bool bFullScreen, int nWidth, int nHeight )
 			{
 				// TODO: Temporary workaround. SDL doesn't support going fullscreen on one monitor to fullscreen
 				// on another. So we switch to windowed here, move our window, then go back fullscreen.
-				SDL_SetWindowFullscreen( m_Window, SDL_FALSE );
+				SDL_SetWindowFullscreen( m_Window, false );
 				ThreadSleep( 15 );
 			}
 
@@ -1545,7 +1560,7 @@ void CSDLMgr::SetWindowFullScreen( bool bFullScreen, int nWidth, int nHeight )
 			sdl_displayindex_fullscreen.SetValue( -1 );
 		}
 
-		SDL_SetWindowFullscreen( m_Window, bFullScreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0 );
+		SDL_SetWindowFullscreen( m_Window, bFullScreen ? 1 : 0 );
 
 		m_bFullScreen = bFullScreen;
 	}
@@ -1609,11 +1624,11 @@ void CSDLMgr::handleKeyInput( const SDL_Event &event )
 {
 	SDLAPP_FUNC;
 
-	Assert( ( event.type == SDL_KEYDOWN ) || ( event.type == SDL_KEYUP ) );
+	Assert( ( event.type == SDL_EVENT_KEY_DOWN ) || ( event.type == SDL_EVENT_KEY_UP ) );
 
 #ifdef OSX
-	if ( event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_TAB &&
-	     SDL_GetModState()&KMOD_GUI && CommandLine()->FindParm( "-exclusivefs" ) )
+	if ( event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_TAB &&
+	     SDL_GetModState()&SDL_KMOD_GUI && CommandLine()->FindParm( "-exclusivefs" ) )
 	{
 		// If we're in exclusive fullscreen mode, and they command-tab, handle
 		// that by forcing minimization of the window.
@@ -1621,12 +1636,12 @@ void CSDLMgr::handleKeyInput( const SDL_Event &event )
 	}
 #endif
 
-	const bool bPressed = ( event.type == SDL_KEYDOWN );
+	const bool bPressed = ( event.type == SDL_EVENT_KEY_DOWN );
 
 	// !!! FIXME: we should be getting text input from a different event...
 	CCocoaEvent theEvent;
 	theEvent.m_EventType = ( bPressed ) ? CocoaEvent_KeyDown : CocoaEvent_KeyUp;
-	theEvent.m_VirtualKeyCode = event.key.keysym.scancode;
+	theEvent.m_VirtualKeyCode = event.key.scancode;
 	theEvent.m_UnicodeKey = 0;
 	theEvent.m_UnicodeKeyUnmodified = 0;
 
@@ -1634,7 +1649,7 @@ void CSDLMgr::handleKeyInput( const SDL_Event &event )
 	// calculate the scancode.
 	if ( CommandLine()->FindParm( "-nonqwerty" ) )
 	{
-		const char* keyname = SDL_GetKeyName( event.key.keysym.sym );
+		const char* keyname = SDL_GetKeyName( event.key.key );
 		if ( keyname != NULL && strlen( keyname ) == 1) {
 			const char c = *keyname;
 			if ( c >= 'A' && c <= 'Z' )
@@ -1679,7 +1694,7 @@ void CSDLMgr::handleKeyInput( const SDL_Event &event )
 	//bool bDropKey = false;
 	if (bPressed)
 	{
-		switch (event.key.keysym.sym)
+		switch (event.key.key)
 		{
 			KEYSYMCASE(CAPSLOCK,,|=,KEY_CAPSLOCK);
 			KEYSYMCASE(SHIFT,R,|=,KEY_RSHIFT);
@@ -1695,7 +1710,7 @@ void CSDLMgr::handleKeyInput( const SDL_Event &event )
 	}
 	else
 	{
-		switch (event.key.keysym.sym)
+		switch (event.key.key)
 		{
 			KEYSYMCASE(CAPSLOCK,,&= ~,KEY_CAPSLOCK);
 			KEYSYMCASE(SHIFT,R,&= ~,KEY_RSHIFT);
@@ -1731,10 +1746,10 @@ void CSDLMgr::handleKeyInput( const SDL_Event &event )
 
 #if GLMDEBUG
 	bool bIsShifted = ( ((theEvent.m_ModifierKeyMask & (1<<eCapsLockKey))!=0) || ((theEvent.m_ModifierKeyMask & (1<<eShiftKey))!=0) );
-	theEvent.m_UnicodeKeyUnmodified = event.key.keysym.sym;
+	theEvent.m_UnicodeKeyUnmodified = event.key.key;
 	if ( bIsShifted )
 	{
-		switch ( event.key.keysym.sym )
+		switch ( event.key.key )
 		{
 			case '[':
 				theEvent.m_UnicodeKeyUnmodified = '{';
@@ -1770,7 +1785,7 @@ void CSDLMgr::PumpWindowsMessageLoop()
 
 		switch ( event.type )
 		{
-			case SDL_MOUSEMOTION:
+			case SDL_EVENT_MOUSE_MOTION:
 			{
 				if ( !m_bHasFocus )
 					break;
@@ -1780,7 +1795,7 @@ void CSDLMgr::PumpWindowsMessageLoop()
 				if ( IsWindows() && !m_bRawInput )
 					break;
 
-				// When SDL_WarpMouseInWindow is called, an SDL_MOUSEMOTION
+				// When SDL_WarpMouseInWindow is called, an SDL_EVENT_MOUSE_MOTION
 				// event is sent. We want to ignore such 'synthetic'
 				// mouse motion events.
 				if ( m_bExpectSyntheticMouseMotion &&
@@ -1815,14 +1830,14 @@ void CSDLMgr::PumpWindowsMessageLoop()
 				break;
 			}
 
-			case SDL_MOUSEBUTTONUP:
-			case SDL_MOUSEBUTTONDOWN:
+			case SDL_EVENT_MOUSE_BUTTON_UP:
+			case SDL_EVENT_MOUSE_BUTTON_DOWN:
 			{
 				// SDL buttons:
 				//  1 = Left button
 				//  2 = Middle button
 				//  3 = Right button
-				//  4 = Wheel Forward		; These events are handled by SDL_MOUSEWHEEL and don't come through here.
+				//  4 = Wheel Forward		; These events are handled by SDL_EVENT_MOUSE_WHEEL and don't come through here.
 				//  5 = Wheel Back			;
 				//  6 = Wheel Tilt Left		;
 				//  7 = Wheel Tilt Right	;
@@ -1841,7 +1856,7 @@ void CSDLMgr::PumpWindowsMessageLoop()
 				default:
 					// For all buttons above 4, map them to 4 & 5 forever. This is because different mice
 					//	will use different mappings. Ie, mousewheel mice can do this:
-					//    4 = Wheel Forward		; These events are handled by SDL_MOUSEWHEEL and don't come through here.
+					//    4 = Wheel Forward		; These events are handled by SDL_EVENT_MOUSE_WHEEL and don't come through here.
 					//    5 = Wheel Back		;
 					//    6 = Wheel Tilt Left	;
 					//    7 = Wheel Tilt Right	;
@@ -1853,7 +1868,7 @@ void CSDLMgr::PumpWindowsMessageLoop()
 					break;
 				}
 
-				const bool bPressed = (event.type == SDL_MOUSEBUTTONDOWN);
+				const bool bPressed = (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN);
 				const CocoaMouseButton_t cocoaButton = ( CocoaMouseButton_t )( 1 << (button - 1 ) );
 
 				if (bPressed)
@@ -1894,7 +1909,7 @@ void CSDLMgr::PumpWindowsMessageLoop()
 				break;
 			}
 
-			case SDL_MOUSEWHEEL:
+			case SDL_EVENT_MOUSE_WHEEL:
 			{
 				if ( event.wheel.y )
 				{
@@ -1908,72 +1923,43 @@ void CSDLMgr::PumpWindowsMessageLoop()
 				break;
 			}
 
-			case SDL_WINDOWEVENT:
-				switch (event.window.event)
-				{
-					case SDL_WINDOWEVENT_EXPOSED:
-					{
-						/*if ( ev.xexpose.count > 0 )
-							break; // multiple expose events queued
-						EVENT_LOG( "Got event Expose\n" );
-						int iPanel = m_mapWindowToVPanel.Find( ev.xexpose.window );
-						if ( iPanel != m_mapWindowToVPanel.InvalidIndex() )
-							drawVGUI( m_pXDisplay, ev.xexpose.window, m_mapWindowToVPanel[ iPanel ], m_GLContext );
-						m_mapSentInvalidate.RemoveAll();*/
-						break;
-					}
-					case SDL_WINDOWEVENT_FOCUS_GAINED:
-					{
-						m_bResetVsync = true; m_nFramesToSkip = 3;
-						m_bHasFocus = true;
-						SDL_ShowCursor( m_bCursorVisible ? 1 : 0 );
-						CCocoaEvent theEvent;
-						theEvent.m_EventType = CocoaEvent_AppActivate;
-						theEvent.m_ModifierKeyMask = 1;
-						PostEvent( theEvent );
-						break;
-					}
-					case SDL_WINDOWEVENT_FOCUS_LOST:
-					{
-						m_bHasFocus = false;
-						SDL_ShowCursor(1);
-						CCocoaEvent theEvent;
-						theEvent.m_EventType = CocoaEvent_AppActivate;
-						theEvent.m_ModifierKeyMask = 0;
-						PostEvent( theEvent );
-						break;
-					}
-					case SDL_WINDOWEVENT_LEAVE:
-					{
-						if ( !IsWindows() && !m_bRawInput && !m_bCursorVisible && m_bHasFocus )
-						{
-							// If the cursor is not visible and the mouse
-							// cursor somehow manages to escape the window
-							// warp it back to the middle of the window.
-							SDL_WarpMouseInWindow( m_Window, m_nMouseTargetX, m_nMouseTargetY );
-							m_bExpectSyntheticMouseMotion = true;
-						}
-						break;
-					}
-				}
+			case SDL_EVENT_WINDOW_EXPOSED:
 				break;
 
-			case SDL_KEYUP:
-			case SDL_KEYDOWN:
+			case SDL_EVENT_WINDOW_FOCUS_GAINED:
+				m_bResetVsync = true; m_nFramesToSkip = 3;
+				m_bHasFocus = true;
+				( m_bCursorVisible ? SDL_ShowCursor() : SDL_HideCursor() );
+				{ CCocoaEvent theEvent; theEvent.m_EventType = CocoaEvent_AppActivate; theEvent.m_ModifierKeyMask = 1; PostEvent( theEvent ); }
+				break;
+
+			case SDL_EVENT_WINDOW_FOCUS_LOST:
+				m_bHasFocus = false;
+				SDL_ShowCursor();
+				{ CCocoaEvent theEvent; theEvent.m_EventType = CocoaEvent_AppActivate; theEvent.m_ModifierKeyMask = 0; PostEvent( theEvent ); }
+				break;
+
+			case SDL_EVENT_WINDOW_MOUSE_LEAVE:
+				if ( !IsWindows() && !m_bRawInput && !m_bCursorVisible && m_bHasFocus )
+				{ SDL_WarpMouseInWindow( m_Window, m_nMouseTargetX, m_nMouseTargetY ); m_bExpectSyntheticMouseMotion = true; }
+				break;
+
+			case SDL_EVENT_KEY_UP:
+			case SDL_EVENT_KEY_DOWN:
 				handleKeyInput(event);
 				break;
 
-			case SDL_TEXTINPUT:
+			case SDL_EVENT_TEXT_INPUT:
 			{
-				char *text = event.text.text;
+				const char *text = event.text.text;
 
 				if ( text && text[ 0 ] )
 				{
-					wchar_t WBuf[ SDL_TEXTINPUTEVENT_TEXT_SIZE + 1 ];
+					wchar_t WBuf[ 64 ];
 					WBuf[ 0 ] = 0;
 					V_UTF8ToUnicode( text, WBuf, sizeof( WBuf ) );
 
-					for ( int i = 0; i < SDL_TEXTINPUTEVENT_TEXT_SIZE; i++ )
+					for ( int i = 0; i < 63; i++ )
 					{
 						wchar_t ch = WBuf[ i ];
 						if ( ch == '\0' )
@@ -1997,7 +1983,7 @@ void CSDLMgr::PumpWindowsMessageLoop()
 				}
 				break;
 			}
-			case SDL_QUIT:
+			case SDL_EVENT_QUIT:
 			{
 				CCocoaEvent theEvent;
 				theEvent.m_EventType = CocoaEvent_AppQuit;
@@ -2047,7 +2033,7 @@ void CSDLMgr::DecWindowRefCount()
 		}
 		m_readFBO = 0;
 								
-		SDL_GL_DeleteContext( m_GLContext );
+		SDL_GL_DestroyContext( m_GLContext );
 #if !defined( OSX ) && defined( DBGFLAG_ASSERT )
 		// Clear the GL entrypoint pointers, ensuring we crash if someone tries to call GL after we delete the context.
 		Msg( "%s: Calling ClearOpenGLEntryPoints. Should crash if someone calls GL after this.\n", __FUNCTION__ );
@@ -2057,8 +2043,8 @@ void CSDLMgr::DecWindowRefCount()
 		m_GLContext = NULL;
 #endif // DX_TO_GL_ABSTRACTION
 
-		SDL_SetWindowFullscreen(m_Window, SDL_FALSE);  // just in case.
-		SDL_SetWindowGrab(m_Window, SDL_FALSE);  // just in case.
+		SDL_SetWindowFullscreen(m_Window, false);  // just in case.
+		SDL_SetWindowMouseGrab(m_Window, false);  // just in case.
 		SDL_DestroyWindow(m_Window);
 		m_Window = NULL;
 		SetAssertDialogParent( NULL );
@@ -2083,7 +2069,7 @@ void CSDLMgr::SetApplicationIcon( const char *pchAppIconFile )
 	if (icon)
 	{
 		SDL_SetWindowIcon(m_Window, icon);
-		SDL_FreeSurface(icon);
+		SDL_DestroySurface(icon);
 	}
 }
 
@@ -2119,11 +2105,9 @@ void CSDLMgr::GetNativeDisplayInfo( int nDisplay, uint &nWidth, uint &nHeight, u
 		}
 	}
 
-	if ( SDL_GetDesktopDisplayMode( nDisplay, &mode ) != 0 )
-	{
-		Assert( 0 );
-		SDL_GetDesktopDisplayMode( 0, &mode );
-	}
+	const SDL_DisplayMode *pMode = SDL_GetDesktopDisplayMode( GetSDLDisplayID(nDisplay) );
+	if ( pMode ) mode = *pMode;
+	else memset(&mode, 0, sizeof(mode));
 
 	nRefreshHz = mode.refresh_rate;
 	nWidth = mode.w;
@@ -2175,12 +2159,8 @@ void CSDLMgr::SetGammaRamp( const uint16 *pRed, const uint16 *pGreen, const uint
 {
 	if ( m_Window )
 	{
-		int nResult = SDL_SetWindowGammaRamp( m_Window, pRed, pGreen, pBlue );
-		
-		if ( nResult != 0 )
-		{
-			ConMsg( "SDL_SetWindowGammaRamp failed: %d\n", nResult );
-		}
+		(void)pRed; (void)pGreen; (void)pBlue;
+		ConMsg( "SDL3 does not support per-window gamma ramps\n" );
 	}
 }
 

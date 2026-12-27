@@ -6,8 +6,7 @@
 
 #if defined( USE_SDL )
 #undef PROTECTED_THINGS_ENABLE
-#include "SDL.h"
-#include "SDL_syswm.h"
+#include <SDL3/SDL.h>
 #endif
 
 #if defined( _WIN32 ) && !defined( _X360 )
@@ -585,10 +584,11 @@ void CVideoMode_Common::ResetCurrentModeForNewResolution( int nWidth, int nHeigh
 			m_nVROverrideX = vrBounds.nX;
 			m_nVROverrideY = vrBounds.nY;
 #elif defined( USE_SDL )
-			for ( int i = 0; i < SDL_GetNumVideoDisplays(); i++ )
+			int displayCount = 0; SDL_DisplayID *displayIDs = SDL_GetDisplays(&displayCount);
+			for ( int i = 0; i < displayCount; i++ )
 			{
 				SDL_Rect sdlRect;
-				SDL_GetDisplayBounds( i, &sdlRect );
+				SDL_GetDisplayBounds( displayIDs[i], &sdlRect );
 
 				if( sdlRect.x == vrBounds.nX && sdlRect.y == vrBounds.nY 
 					&& sdlRect.w == vrBounds.nWidth && sdlRect.h == vrBounds.nHeight )
@@ -598,6 +598,7 @@ void CVideoMode_Common::ResetCurrentModeForNewResolution( int nWidth, int nHeigh
 					break;
 				}
 			}
+			SDL_free(displayIDs);
 #endif
 		}
 	}
@@ -1094,10 +1095,9 @@ void CVideoMode_Common::InvalidateWindow()
 #if defined( USE_SDL )
 		SDL_Event fake;
 		memset(&fake, '\0', sizeof (SDL_Event));
-		fake.type = SDL_WINDOWEVENT;
+		fake.type = SDL_EVENT_WINDOW_EXPOSED;
 		fake.window.windowID = SDL_GetWindowID( (SDL_Window *) g_pLauncherMgr->GetWindowRef() );
-		fake.window.event = SDL_WINDOWEVENT_EXPOSED;
-		SDL_PushEvent(&fake);
+				SDL_PushEvent(&fake);
 #else
 		InvalidateRect( (HWND)game->GetMainWindow(), NULL, FALSE );
 #endif
@@ -1510,9 +1510,9 @@ void CVideoMode_Common::AdjustWindow( int nWidth, int nHeight, int nBPP, bool bW
 	{
 		SDL_Window* win = (SDL_Window*)g_pLauncherMgr->GetWindowRef();
 		if ( m_bVROverride || CommandLine()->FindParm( "-noborder" ) )
-			SDL_SetWindowBordered( win, SDL_FALSE );
+			SDL_SetWindowBordered( win, false );
 		else
-			SDL_SetWindowBordered( win, SDL_TRUE );
+			SDL_SetWindowBordered( win, true );
 			
 	}
 #endif
@@ -1607,11 +1607,12 @@ void CVideoMode_Common::CenterEngineWindow( void *hWndCenter, int width, int hei
 	static ConVarRef sdl_displayindex( "sdl_displayindex" );
 	int displayindex = sdl_displayindex.IsValid() ? sdl_displayindex.GetInt() : 0;
 
-	SDL_DisplayMode mode;
-	SDL_GetCurrentDisplayMode( displayindex, &mode );
-
-	const int wide = mode.w;
-	const int tall = mode.h;
+	const SDL_DisplayMode *mode = NULL;
+	int displayCount = 0; SDL_DisplayID *displayIDs = SDL_GetDisplays(&displayCount);
+	if (displayCount > 0) mode = SDL_GetCurrentDisplayMode(displayIDs[(displayindex >= 0 && displayindex < displayCount) ? displayindex : 0]);
+	const int wide = mode ? mode->w : 640;
+	const int tall = mode ? mode->h : 480;
+	SDL_free(displayIDs);
 
 	CenterX = (wide - width) / 2;
 	CenterY = (tall - height) / 2;

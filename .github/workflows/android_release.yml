@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       game:
-        description: 'Game to build (e.g., hl2, cstrike)'
+        description: 'Game to build (CMake build targets hl2)'
         required: true
         default: 'hl2'
       tag_name:
@@ -33,44 +33,38 @@ jobs:
         with:
           python-version: '3.x'
 
-      - name: Set up NDK
+      - name: Set up Android NDK
         uses: android-actions/setup-android@v3
         with:
-          ndk-version: 28.0.12433510
+          ndk-version: 29.0.14206865
 
-      - name: Install dependencies
+      - name: Install CMake
         run: |
-          sudo apt-get update
-          sudo apt-get install -y pkg-config libfreetype6-dev libsdl2-dev libopenal-dev libcurl4-openssl-dev libpng-dev libjpeg-dev zlib1g-dev libopus-dev
+          # Runner ships CMake >= 3.21 normally; install via pip only if needed.
+          if ! command -v cmake >/dev/null 2>&1 || cmake --version | head -1 | awk '{exit !($3+0 >= 3.21)}'; then
+            pip3 install cmake
+          fi
+          cmake --version
 
-      - name: Build Android aarch64
+      - name: Build Android aarch64 (CMake)
         run: |
-          export NDK=$ANDROID_NDK_HOME
-          export TOOLCHAIN=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin
-          export PATH=$TOOLCHAIN:$PATH
-          
+          export ANDROID_NDK_HOME="$ANDROID_NDK_HOME"
+          # CMake build always targets hl2; the game input is kept for
+          # compatibility with the previous waf workflow.
           GAME_NAME="${{ github.event.inputs.game }}"
           if [ -z "$GAME_NAME" ]; then GAME_NAME="hl2"; fi
           echo "SELECTED_GAME=$GAME_NAME" >> $GITHUB_ENV
-          
-          export CC=$TOOLCHAIN/aarch64-linux-android34-clang
-          export CXX=$TOOLCHAIN/aarch64-linux-android34-clang++
-          export STRIP=$TOOLCHAIN/llvm-strip
-          export CFLAGS="-O2 -g0 -fno-lto -fomit-frame-pointer"
-          export CXXFLAGS="-DNO_STD_REGEX=1 -Wno-error -O2 -g0 -fno-lto -fomit-frame-pointer"
-          export LDFLAGS="-lunwind -static-libstdc++"
-          
-          python3 ./waf configure -T release \
-            --prefix=../android_build \
-            --android=aarch64,host,34 \
-            --target=../android_build/aarch64 \
-            --disable-warns \
-            --togles \
-            --build-games=$GAME_NAME \
-            --enable-opus
-            
-          python3 ./waf build
-          python3 ./waf install
+          if [ "$GAME_NAME" != "hl2" ]; then
+            echo "::warning::CMake build currently only ships the hl2 game target; ignoring game=$GAME_NAME"
+          fi
+
+          chmod +x ./cour_cmake.sh ./build_cmake.sh
+
+          # Configure (Android arm64, Makefiles + DXVK).
+          ./cour_cmake.sh
+
+          # Build + install into android_build/lib/arm64-v8a.
+          JOBS="$(nproc)" ./build_cmake.sh
 
       - name: Generate Tag and Package
         id: release_info
@@ -79,8 +73,7 @@ jobs:
           if [ -z "$TAG" ]; then TAG="b$(date +'%Y%m%d-%H%M%S')"; fi
           TAG=$(echo $TAG | sed 's/[^a-zA-Z0-9._-]/-/g')
           echo "tag=$TAG" >> $GITHUB_OUTPUT
-          
-          cd ..
+
           zip -r source-engine-android-hl2-aarch64.zip android_build/
 
       - name: Create Release
@@ -88,6 +81,6 @@ jobs:
         with:
           tag_name: ${{ steps.release_info.outputs.tag }}
           name: "Build ${{ steps.release_info.outputs.tag }}"
-          files: ../source-engine-android-hl2-aarch64.zip
+          files: source-engine-android-hl2-aarch64.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

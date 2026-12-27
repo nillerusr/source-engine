@@ -7,3 +7,33 @@
 [submodule "lib"]
 	path = lib
 	url = https://github.com/nillerusr/source-engine-libs.git
+[submodule "SDL"]
+	path = SDL
+	url = https://github.com/libsdl-org/SDL.git
+[submodule "dxvk-native-1.9.2"]
+	path = dxvk-native-1.9.2
+	url = https://github.com/misyltoad/dxvk-native.git
+[submodule "dxvk-native"]
+	path = dxvk-native
+	url = https://github.com/misyltoad/dxvk-native
+[submodule "VPhysics-Jolt"]
+	path = VPhysics-Jolt
+	url = https://github.com/misyltoad/VPhysics-Jolt
+[submodule "drive/Adreno-Tools-Drivers"]
+	path = drive/Adreno-Tools-Drivers
+	url = https://github.com/gcdsfh145/Adreno-Tools-Drivers
+[submodule "dxvk-3.1.1/include/native/directx"]
+	path = dxvk-3.1.1/include/native/directx
+	url = https://github.com/Joshua-Ashton/mingw-directx-headers.git
+[submodule "dxvk-3.1.1/include/spirv"]
+	path = dxvk-3.1.1/include/spirv
+	url = https://github.com/KhronosGroup/SPIRV-Headers.git
+[submodule "dxvk-3.1.1/include/vulkan"]
+	path = dxvk-3.1.1/include/vulkan
+	url = https://github.com/KhronosGroup/Vulkan-Headers.git
+[submodule "dxvk-3.1.1/subprojects/dxbc-spirv"]
+	path = dxvk-3.1.1/subprojects/dxbc-spirv
+	url = https://github.com/doitsujin/dxbc-spirv.git
+[submodule "dxvk-3.1.1/subprojects/libdisplay-info"]
+	path = dxvk-3.1.1/subprojects/libdisplay-info
+	url = https://github.com/doitsujin/libdisplay-info.git

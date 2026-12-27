@@ -260,6 +260,9 @@ public:
 	void  HandleAdmireGlovesAnimation( void );
 	void  StartAdmireGlovesAnimation( void );
 	
+	void  CreateArmsViewModel( void );
+	void  HandleArmsViewModel( void );
+	
 	void  HandleSpeedChanges( void );
 
 	void SetControlClass( Class_T controlClass ) { m_nControlClass = controlClass; }

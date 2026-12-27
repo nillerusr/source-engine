@@ -10,6 +10,7 @@
 #include "baseclientrendertargets.h"						// header	
 #include "materialsystem/imaterialsystemhardwareconfig.h"	// Hardware config checks
 #include "tier0/icommandline.h"
+#include "convar.h"
 
 ITexture* CBaseClientRenderTargets::CreateWaterReflectionTexture( IMaterialSystem* pMaterialSystem, int iSize )
 {
@@ -52,11 +53,20 @@ ITexture* CBaseClientRenderTargets::CreateCameraTexture( IMaterialSystem* pMater
 // Input  : pMaterialSystem - the engine's material system (our singleton is not yet inited at the time this is called)
 //			pHardwareConfig - the user hardware config, useful for conditional render target setup
 //-----------------------------------------------------------------------------
+static ConVar r_watertexture_resolution( "r_watertexture_resolution", "2048", FCVAR_ARCHIVE,
+	"Resolution of the water reflection/refraction render targets (lower = faster, higher = sharper reflections)" );
+
 void CBaseClientRenderTargets::InitClientRenderTargets( IMaterialSystem* pMaterialSystem, IMaterialSystemHardwareConfig* pHardwareConfig, int iWaterTextureSize, int iCameraTextureSize )
 {
-	// Water effects
-	m_WaterReflectionTexture.Init( CreateWaterReflectionTexture( pMaterialSystem, iWaterTextureSize ) );
-	m_WaterRefractionTexture.Init( CreateWaterRefractionTexture( pMaterialSystem, iWaterTextureSize ) );
+	// Water effects. Resolution is overridable so the visual/perf tradeoff can be
+	// tuned per device without touching mat_picmip (which would affect everything).
+	int iWaterRes = r_watertexture_resolution.GetInt();
+	if ( iWaterRes <= 0 )
+	{
+		iWaterRes = iWaterTextureSize;
+	}
+	m_WaterReflectionTexture.Init( CreateWaterReflectionTexture( pMaterialSystem, iWaterRes ) );
+	m_WaterRefractionTexture.Init( CreateWaterRefractionTexture( pMaterialSystem, iWaterRes ) );
 
 	// Monitors
 	m_CameraTexture.Init( CreateCameraTexture( pMaterialSystem, iCameraTextureSize ) );

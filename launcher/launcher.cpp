@@ -67,8 +67,8 @@
 #endif
 
 #if defined( USE_SDL )
-#include <SDL.h>
-#include <SDL_version.h>
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_version.h>
 
 #if !defined( _WIN32 )
 #define MB_OK 			0x00000001
@@ -1227,9 +1227,8 @@ DLL_EXPORT int LauncherMain( int argc, char **argv )
 #endif // LINUX
 
 #ifdef USE_SDL
-	SDL_version ver;
-	SDL_GetVersion( &ver );
-	Msg("SDL version: %d.%d.%d rev: %s\n", (int)ver.major, (int)ver.minor, (int)ver.patch, SDL_GetRevision());
+	int sdlVersion = SDL_GetVersion();
+	Msg("SDL version: %d.%d.%d rev: %s\n", SDL_VERSIONNUM_MAJOR(sdlVersion), SDL_VERSIONNUM_MINOR(sdlVersion), SDL_VERSIONNUM_MICRO(sdlVersion), SDL_GetRevision());
 #endif
 
 #if (defined LINUX || defined PLATFORM_BSD) && defined USE_SDL && defined TOGLES && !defined ANDROID

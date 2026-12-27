@@ -1420,20 +1420,22 @@ int _V_UCS2ToUnicode( const ucs2 *pUCS2, wchar_t *pUnicode, int cubDestSizeInByt
 	int cchResult = V_wcslen( pUCS2 );
 	V_memcpy( pUnicode, pUCS2, cubDestSizeInBytes );
 #else
-	iconv_t conv_t = iconv_open( "UCS-4LE", "UCS-2LE" );
-	int cchResult = -1;
-	size_t nLenUnicde = cubDestSizeInBytes;
-	size_t nMaxUTF8 = cubDestSizeInBytes;
-	char *pIn = (char *)pUCS2;
-	char *pOut = (char *)pUnicode;
-	if ( conv_t > (void*)0 )
+	// Manual UCS-2LE -> wchar_t (UTF-32) conversion. Android's bionic libc
+	// has no "UCS-2LE" iconv module, so iconv_open() fails and the output
+	// stayed empty. Also, the old iconv path treated cubDestSizeInBytes as
+	// the source length, which reads past the UCS-2 token.
+	int cchResult = 0;
+	int nMax = ( cubDestSizeInBytes / ( int )sizeof( wchar_t ) ) - 1;
+
+	if ( pUnicode && pUCS2 && nMax > 0 )
 	{
-		cchResult = iconv( conv_t, &pIn, &nLenUnicde, &pOut, &nMaxUTF8 );
-		iconv_close( conv_t );
-		if ( (int)cchResult < 0 )
-			cchResult = 0;
-		else
-			cchResult = nMaxUTF8;
+		int i;
+		for ( i = 0; pUCS2[ i ] != 0 && cchResult < nMax; ++i )
+		{
+			pUnicode[ cchResult++ ] = ( wchar_t )pUCS2[ i ];
+		}
+
+		pUnicode[ cchResult ] = 0;
 	}
 #endif
 	pUnicode[(cubDestSizeInBytes / sizeof(wchar_t)) - 1] = 0;
@@ -1460,20 +1462,45 @@ int _V_UnicodeToUCS2( const wchar_t *pUnicode, int cubSrcInBytes, char *pUCS2, i
 	// Make sure we NULL-terminate.
 	pDest[ cchResult - 1 ] = 0;
 #elif defined (POSIX)
-	iconv_t conv_t = iconv_open( "UCS-2LE", "UTF-32LE" );
-	size_t cchResult = -1;
-	size_t nLenUnicde = cubSrcInBytes;
-	size_t nMaxUCS2 = cubDestSizeInBytes;
-	char *pIn = (char*)pUnicode;
-	char *pOut = pUCS2;
-	if ( conv_t > (void*)0 )
+	// Manual wchar_t (UTF-32) -> UCS-2LE conversion. See _V_UCS2ToUnicode:
+	// Android's bionic libc has no "UCS-2LE" iconv module.
+	int cchResult = 0;
+
+	if ( pUCS2 && pUnicode && cubDestSizeInBytes >= ( int )sizeof( ucs2 ) )
 	{
-		cchResult = iconv( conv_t, &pIn, &nLenUnicde, &pOut, &nMaxUCS2 );
-		iconv_close( conv_t );
-		if ( (int)cchResult < 0 )
-			cchResult = 0;
-		else
-			cchResult = cubSrcInBytes / sizeof( wchar_t );
+		int nMaxChars = ( cubDestSizeInBytes / ( int )sizeof( ucs2 ) ) - 1;
+		int nSrcChars = cubSrcInBytes / ( int )sizeof( wchar_t );
+
+		if ( cubSrcInBytes < 0 )
+		{
+			nSrcChars = 0;
+			while ( pUnicode[ nSrcChars ] )
+				++nSrcChars;
+		}
+
+		int i;
+		for ( i = 0; i < nSrcChars && cchResult < nMaxChars && pUnicode[ i ] != 0; ++i )
+		{
+			uint32_t cp = ( uint32_t )pUnicode[ i ];
+
+			if ( cp >= 0x10000u )
+			{
+				cp -= 0x10000u;
+				ucs2 hi = ( ucs2 )( 0xD800u + ( cp >> 10 ) );
+				ucs2 lo = ( ucs2 )( 0xDC00u + ( cp & 0x3FFu ) );
+				ucs2 *pDest = ( ucs2 * )pUCS2;
+				if ( cchResult + 2 > nMaxChars )
+					break;
+				pDest[ cchResult++ ] = hi;
+				pDest[ cchResult++ ] = lo;
+			}
+			else
+			{
+				( ( ucs2 * )pUCS2 )[ cchResult++ ] = ( ucs2 )cp;
+			}
+		}
+
+		( ( ucs2 * )pUCS2 )[ cchResult ] = 0;
 	}
 #else
 	#error Must be implemented for this platform

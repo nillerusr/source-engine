@@ -207,4 +207,35 @@ private:
 	CUtlVector<ScreenHandle_t>	m_hScreens;
 };
 
+//-----------------------------------------------------------------------------
+// Purpose: Arms/hands viewmodel rendered persistently in slot 1.
+//          Uses the same network table as the base viewmodel.
+//-----------------------------------------------------------------------------
+#if defined( CLIENT_DLL )
+#define CArms C_Arms
+#endif
+
+class CArms : public CBaseViewModel
+{
+	DECLARE_CLASS( CArms, CBaseViewModel );
+public:
+	DECLARE_NETWORKCLASS();
+
+	CArms();
+	~CArms();
+
+	// Maps the active weapon viewmodel's current sequence to the best
+	// matching sequence in this arms model. Arms models (GMod-style) rarely
+	// carry standard ACT_VM_* activity assignments, so the mapping is driven
+	// by sequence NAME ("draw" -> "fists_draw", "idle" -> "idle", ...) with
+	// activity-based lookup as a fallback. Returns -1 if no match is found.
+	int		FindWeaponSequence( CBaseViewModel *pWeaponVM );
+
+#if defined( CLIENT_DLL )
+	virtual bool	ShouldDraw();
+	virtual int		DrawModel( int flags );
+	virtual void	CalcViewModelView( C_BasePlayer *owner, const Vector& eyePosition, const QAngle& eyeAngles );
+#endif
+};
+
 #endif // BASEVIEWMODEL_SHARED_H

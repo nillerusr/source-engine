@@ -89,7 +89,7 @@ using namespace vgui;
 #include "steam/steam_api.h"
 
 #ifdef ANDROID
-#include <SDL_misc.h>
+#include <SDL3/SDL_misc.h>
 #endif
 
 #undef MessageBox	// Windows helpfully #define's this to MessageBoxA, we're using vgui::MessageBox

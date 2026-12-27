@@ -360,10 +360,19 @@ CSysModule *Sys_LoadModule( const char *pModuleName, Sys_Flags flags /* = SYS_NO
 				Error("Can't find mod library %s\n", szAbsoluteModuleName);
 		}
 
-		if( !foundLibraryWithPrefix( szAbsoluteModuleName, sizeof(szAbsoluteModuleName), libPath, pModuleName ) )
+		if( libPath && *libPath && !hDLL )
 		{
-			Warning("Can't find module - %s\n", pModuleName);
-			return reinterpret_cast<CSysModule *>(hDLL);
+			bFound = foundLibraryWithPrefix( szAbsoluteModuleName, sizeof(szAbsoluteModuleName), libPath, pModuleName );
+
+			if( !bFound )
+			{
+				// With extractNativeLibs=false the library stays packed inside the APK, so
+				// stat() cannot see it even though it exists. dlopen() of the native library
+				// dir path still resolves it, so try that before giving up.
+				Q_snprintf( szAbsoluteModuleName, sizeof(szAbsoluteModuleName), "%s/lib%s", libPath, pModuleName );
+			}
+
+			hDLL = Sys_LoadLibrary( szAbsoluteModuleName, flags );
 		}
 
 #elif defined( POSIX )

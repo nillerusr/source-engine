@@ -8,6 +8,7 @@
 #include "igamesystem.h"
 #include "lua/lua_plugin_manager.h"
 #include "lua_plugin_system.h"
+#include "lua_seng_compat.h"
 #include "filesystem.h"
 #include "tier1/convar.h"
 #include "usermessages.h"
@@ -324,7 +325,13 @@ public:
 			char model[256];
 			if ( manager->GetCustomDefinitionString( "npc", m_luaDefinition,
 				"model", model, sizeof( model ) ) && model[0] )
+			{
+				// Runtime-spawned (ents.Create) NPCs never went through the
+				// engine's Precache pass; make sure the model is precached
+				// before SetModel or it will refuse to switch.
+				PrecacheModel( model, true );
 				SetModel( model );
+			}
 			int health = manager->GetCustomDefinitionInt( "npc", m_luaDefinition, "health", 100 );
 			SetHealth( health > 0 ? health : 1 );
 			manager->CallCustomEntityHook( "npc", m_luaDefinition, "OnSpawn", entindex() );
@@ -538,7 +545,7 @@ static void ExecuteLuaCommand( const char *command, void *context )
 	char commandWithNewline[1024];
 	Q_snprintf( commandWithNewline, sizeof( commandWithNewline ), "%s\n", command );
 	engine->ServerCommand( commandWithNewline );
-	#endif
+#endif
 }
 
 static const char s_LuaEntityMeta[] = "SourceEngine.Entity";
@@ -3409,6 +3416,9 @@ static void InstallLuaGameBindings( lua_State *state, void *context )
 	luaL_register( state, NULL, utilFunctions );
 	lua_setglobal( state, "util" );
 #endif
+
+	// hlsbpp(/gmod)-style globals, named tables and class bindings.
+	InstallLuaSEngCompat( state );
 }
 
 class CLuaGameEventBridge : public IGameEventListener2

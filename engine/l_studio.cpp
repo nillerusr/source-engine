@@ -2497,7 +2497,9 @@ int	CModelRender::DrawModelEx( ModelRenderInfo_t &pInfo )
 
 	matrix3x4_t *pBoneToWorld;
 	if ( !DrawModelSetup( pInfo, &state, NULL, &pBoneToWorld ) )
+	{
 		return 0;
+	}
 
 	if ( pInfo.flags & STUDIO_RENDER )
 	{

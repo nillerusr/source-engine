@@ -6,8 +6,10 @@
 
 #include "cbase.h"
 #include "hl2_player.h"
+#include "baseviewmodel_shared.h"
 #include "globalstate.h"
 #include "game.h"
+#include "filesystem.h"
 #include "gamerules.h"
 #include "trains.h"
 #include "basehlcombatweapon_shared.h"
@@ -97,11 +99,12 @@ ConVar hl2_darkness_flashlight_factor ( "hl2_darkness_flashlight_factor", "1" );
 
 ConVar player_showpredictedposition( "player_showpredictedposition", "0" );
 ConVar player_showpredictedposition_timestep( "player_showpredictedposition_timestep", "1.0" );
-
 ConVar player_squad_transient_commands( "player_squad_transient_commands", "1", FCVAR_REPLICATED );
 ConVar player_squad_double_tap_time( "player_squad_double_tap_time", "0.25" );
 
 ConVar sv_infinite_aux_power( "sv_infinite_aux_power", "0", FCVAR_CHEAT );
+
+ConVar cl_arms_model( "cl_arms_model", "", FCVAR_ARCHIVE, "Custom first-person arms/hands viewmodel to use in slot 1 (empty = default v_hands)." );
 
 ConVar autoaim_unlock_target( "autoaim_unlock_target", "0.8666" );
 
@@ -435,6 +438,14 @@ void CHL2_Player::Precache( void )
 	PrecacheScriptSound( "HL2Player.TrainUse" );
 	PrecacheScriptSound( "HL2Player.Use" );
 	PrecacheScriptSound( "HL2Player.BurnPain" );
+
+	// Precache the custom arms viewmodel if one is configured
+	PrecacheModel( "models/weapons/v_hands.mdl" );
+	const char *szArmsModel = cl_arms_model.GetString();
+	if ( szArmsModel && szArmsModel[ 0 ] )
+	{
+		PrecacheModel( szArmsModel );
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -902,6 +913,8 @@ void CHL2_Player::PostThink( void )
 	{
 		 HandleAdmireGlovesAnimation();
 	}
+
+	HandleArmsViewModel();
 }
 
 void CHL2_Player::StartAdmireGlovesAnimation( void )
@@ -947,6 +960,137 @@ void CHL2_Player::HandleAdmireGlovesAnimation( void )
 	else
 		m_flAdmireGlovesAnimTime = 0.0f;
 }
+
+//-----------------------------------------------------------------------------
+// Purpose: Creates the persistent first-person arms/hands viewmodel in slot 1.
+//			Slot 0 is used by weapons, slot 1 stays drawn as the player's arms.
+//-----------------------------------------------------------------------------
+void CHL2_Player::CreateArmsViewModel( void )
+{
+	CBaseViewModel *pVM = GetViewModel( 1 );
+	if ( pVM )
+		return;
+
+	// Create a dedicated arms viewmodel entity (class "armsviewmodel"), so the
+	// client instantiates the C_Arms subclass that keeps it rendered in slot 1.
+	CBaseViewModel *vm = dynamic_cast< CBaseViewModel * >( CreateEntityByName( "armsviewmodel" ) );
+	if ( vm )
+	{
+		vm->SetAbsOrigin( GetAbsOrigin() );
+		vm->SetOwner( this );
+		vm->SetIndex( 1 );
+		DispatchSpawn( vm );
+		m_hViewModel.Set( 1, vm );
+	}
+
+	pVM = GetViewModel( 1 );
+	if ( !pVM )
+		return;
+
+	// Use the custom arms model if configured, otherwise fall back to the
+	// game's built-in empty-hands model.
+	const char *szArmsModel = cl_arms_model.GetString();
+	if ( !szArmsModel || !szArmsModel[ 0 ] )
+		szArmsModel = "models/weapons/v_hands.mdl";
+
+	pVM->SetWeaponModel( szArmsModel, NULL );
+
+	// Just show the viewmodel; the client keeps it positioned with the camera.
+	pVM->SetAbsOrigin( GetAbsOrigin() );
+	pVM->SetAbsAngles( GetAbsAngles() );
+
+	// Play the fixed hold sequence (never the melee fist animations). The
+	// arms are a persistent replacement for the weapon's hands, so the same
+	// sequence is kept for every weapon.
+	CArms *pArms = dynamic_cast< CArms * >( pVM );
+	if ( pArms )
+	{
+		int nArmSeq = pArms->FindWeaponSequence( NULL );
+		if ( nArmSeq >= 0 )
+		{
+			pVM->SendViewModelMatchingSequence( nArmSeq );
+		}
+	}
+	else
+	{
+		int idealSequence = pVM->SelectWeightedSequence( ACT_VM_IDLE );
+		if ( idealSequence >= 0 )
+		{
+			pVM->SendViewModelMatchingSequence( idealSequence );
+		}
+	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Keeps the arms viewmodel visible and animated every frame.
+//-----------------------------------------------------------------------------
+void CHL2_Player::HandleArmsViewModel( void )
+{
+	CBaseViewModel *pVM = GetViewModel( 1 );
+	if ( !pVM )
+		return;
+
+	if ( !IsAlive() || m_Local.m_iHideHUD & HIDEHUD_WEAPONSELECTION )
+	{
+		pVM->SetWeaponModel( NULL, NULL );
+		return;
+	}
+
+	// If the player changed the arms model through the menu, swap it live.
+	const char *szArmsModel = cl_arms_model.GetString();
+	if ( !szArmsModel || !szArmsModel[ 0 ] )
+		szArmsModel = "models/weapons/v_hands.mdl";
+
+	// Make sure the model is registered before applying it; a stale/missing
+	// path would otherwise hit UTIL_SetModel's fatal "not precached" error.
+	if ( Q_stricmp( STRING( pVM->GetModelName() ), szArmsModel ) )
+	{
+		// Only trust paths that actually exist on disk; otherwise fall back
+		// to the engine's built-in empty-hands model. Note: custom hands live
+		// under hl2/custom/<name> which is mounted as a GAME search path, so a
+		// plain FileExists (all path IDs) is required here.
+		bool bArmsExists = g_pFullFileSystem && g_pFullFileSystem->FileExists( szArmsModel );
+		if ( bArmsExists )
+		{
+			PrecacheModel( szArmsModel );
+		}
+		else
+		{
+			szArmsModel = "models/weapons/v_hands.mdl";
+			if ( g_pFullFileSystem && g_pFullFileSystem->FileExists( szArmsModel ) )
+			{
+				PrecacheModel( szArmsModel );
+			}
+		}
+
+		pVM->SetWeaponModel( szArmsModel, NULL );
+	}
+
+	// Keep the arms on the fixed hold sequence. Never map the weapon's
+	// draw/fire/reload activities onto the model's melee fist animations; the
+	// arms are a persistent replacement for the weapon's hands, so the same
+	// pose is kept no matter which weapon is held.
+	CArms *pArms = dynamic_cast< CArms * >( pVM );
+	if ( pArms )
+	{
+		int nArmSeq = pArms->FindWeaponSequence( NULL );
+		if ( nArmSeq >= 0 && nArmSeq != pVM->GetSequence() )
+		{
+			pVM->SendViewModelMatchingSequence( nArmSeq );
+		}
+	}
+	else if ( pVM->GetSequence() < 0 )
+	{
+		int idealSequence = pVM->SelectWeightedSequence( ACT_VM_IDLE );
+		if ( idealSequence >= 0 )
+		{
+			pVM->SendViewModelMatchingSequence( idealSequence );
+		}
+	}
+
+	pVM->StudioFrameAdvance();
+}
+
 
 #define HL2PLAYER_RELOADGAME_ATTACK_DELAY 1.0f
 
@@ -1116,6 +1260,9 @@ void CHL2_Player::Spawn(void)
 #endif
 
 	BaseClass::Spawn();
+
+	// Persistent first-person arms/hands viewmodel (slot 1)
+	CreateArmsViewModel();
 
 	//
 	// Our player movement speed is set once here. This will override the cl_xxxx

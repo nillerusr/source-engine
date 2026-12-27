@@ -670,6 +670,46 @@ bool CLuaPluginManager::CallCustomEntityHook( const char *kind, const char *name
 	return true;
 }
 
+bool CLuaPluginManager::CallScriptedMethod( const char *kind, const char *name, const char *method,
+	int entityIndex, LuaPushEntityFn_t pushEntityFn, void *ctx, bool *boolResult )
+{
+	if ( !m_state || !kind || !name || !method || !pushEntityFn )
+		return false;
+	LuaCustomDefinition *definition = FindCustomDefinition( kind, name );
+	if ( !definition || definition->plugin->faulted )
+		return false;
+	if ( !BeginScriptCallback() )
+		return false;
+
+	lua_State *state = (lua_State *)m_state;
+	lua_rawgeti( state, LUA_REGISTRYINDEX, definition->tableRef );
+	lua_getfield( state, -1, method );
+	if ( !lua_isfunction( state, -1 ) )
+	{
+		lua_pop( state, 2 );
+		return false;
+	}
+	lua_remove( state, -2 );
+	// Push `self` as the game-provided userdata (weapon/entity), plus the index.
+	pushEntityFn( state, entityIndex, ctx );
+	lua_pushinteger( state, entityIndex );
+
+	LuaPlugin *previousPlugin = m_currentPlugin;
+	m_currentPlugin = definition->plugin;
+	int result = lua_pcall( state, 2, 1, 0 );
+	m_currentPlugin = previousPlugin;
+	if ( result != 0 )
+	{
+		RecordPluginError( definition->plugin, method );
+		LuaReportError( state, method );
+		return true;
+	}
+	if ( boolResult && lua_isboolean( state, -1 ) )
+		*boolResult = lua_toboolean( state, -1 ) != 0;
+	lua_pop( state, 1 );
+	return true;
+}
+
 bool CLuaPluginManager::IsPluginDisabled( const char *pluginName ) const
 {
 	if ( !pluginName )

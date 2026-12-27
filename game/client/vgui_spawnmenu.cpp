@@ -30,6 +30,7 @@ CSpawnMenu::CSpawnMenu( vgui::VPANEL parent ) : BaseClass( NULL, "SpawnMenu" )
     AddMenuButton( "获取全武器 + 全补给", "impulse 101" );
     AddMenuButton( "获取：独立 RPG 手枪", "give weapon_rpgpistol" );
     AddMenuButton( "获取：独立 AR3FIRE", "give weapon_ar3fire" );
+    AddMenuButton( "获取：物理枪 (Physics Gun)", "give weapon_physgun" );
     AddMenuButton( "开启：无限弹药", "sv_infinite_ammo 1" );
     AddMenuButton( "开启：去除速度限制", "sv_speedinf 1" );
     AddMenuButton( "切换：无敌模式 (God)", "god" );

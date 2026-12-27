@@ -1,0 +1,31 @@
+set( BOX3D_DIR "${CMAKE_CURRENT_LIST_DIR}/../external/box3d" )
+
+if( MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4 )
+	include( ExternalProject )
+
+	ExternalProject_Add( box3d_clang
+		SOURCE_DIR "${BOX3D_DIR}"
+		CMAKE_GENERATOR "${CMAKE_GENERATOR}"
+		CMAKE_GENERATOR_PLATFORM "${CMAKE_GENERATOR_PLATFORM}"
+		CMAKE_GENERATOR_INSTANCE "${CMAKE_GENERATOR_INSTANCE}"
+		CMAKE_GENERATOR_TOOLSET ClangCL
+		CMAKE_ARGS "-DCMAKE_PROJECT_INCLUDE=${CMAKE_SOURCE_DIR}/cmake/MsvcRuntime.cmake" -DBOX3D_SAMPLES=OFF -DBOX3D_UNIT_TESTS=OFF -DBOX3D_BENCHMARKS=OFF -DBOX3D_DOCS=OFF -DBOX3D_VALIDATE=OFF
+		BUILD_ALWAYS ON
+		INSTALL_COMMAND ""
+		BUILD_BYPRODUCTS
+			"<BINARY_DIR>/src/Release/box3d.lib"
+			"<BINARY_DIR>/src/Debug/box3dd.lib"
+	)
+	ExternalProject_Get_Property( box3d_clang BINARY_DIR )
+
+	add_library( box3d::box3d STATIC IMPORTED )
+	set_target_properties( box3d::box3d PROPERTIES
+		IMPORTED_CONFIGURATIONS "RELEASE;DEBUG"
+		IMPORTED_LOCATION_RELEASE "${BINARY_DIR}/src/Release/box3d.lib"
+		IMPORTED_LOCATION_DEBUG "${BINARY_DIR}/src/Debug/box3dd.lib"
+		INTERFACE_INCLUDE_DIRECTORIES "${BOX3D_DIR}/include"
+	)
+	add_dependencies( box3d::box3d box3d_clang )
+else()
+	add_subdirectory( "${BOX3D_DIR}" EXCLUDE_FROM_ALL )
+endif()
