@@ -690,20 +690,6 @@ static void OverrideMaterialSystemConfigFromCommandLine( MaterialSystem_Config_t
 void OverrideMaterialSystemConfig( MaterialSystem_Config_t &config )
 {
 #ifndef DEDICATED
-#if defined( DXVK_NATIVE )
-	// DXVK native's D3D9 backend currently mis-translates the float HDR
-	// render target path: red and blue come out swapped on screen. Force LDR
-	// until that is fixed so the image has correct colours.
-	{
-		ConVarRef mat_hdr_level( "mat_hdr_level" );
-		if ( mat_hdr_level.IsValid() )
-		{
-			mat_hdr_level.SetValue( 0 );
-		}
-		config.SetFlag( MATSYS_VIDCFG_FLAGS_ENABLE_HDR, false );
-	}
-#endif
-
 	// enable/disable flashlight support based on mod (user can also set this explicitly)
 	// FIXME: this is only here because dxsupport_override.cfg is currently broken
 	ConVarRef mat_supportflashlight( "mat_supportflashlight" );
