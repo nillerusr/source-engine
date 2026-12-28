@@ -57,6 +57,13 @@ endif()
 
 # --- Android NDK paths -----------------------------------------------------
 if(ANDROID)
+  # lib/android/aarch64 comes from the source-engine-libs submodule and may not
+  # contain the SDL3/DXVK prebuilts; prebuilt/android/aarch64 (tracked in this
+  # repo) fills the gap so a clean checkout links cleanly.
+  set(SE_NDK_LIBDIRS
+    "${SE_SRC_ROOT}/lib/android/aarch64"
+    "${SE_SRC_ROOT}/prebuilt/android/aarch64"
+  )
   set(SE_NDK_LIBDIR "${SE_SRC_ROOT}/lib/android/aarch64")
   set(SE_LIBDIR "lib/arm64-v8a")
   set(SE_EXTRA_LINK_LIBS
@@ -124,7 +131,7 @@ add_compile_definitions(${SE_PLATFORM_DEFINES})
 include(./cmake/modules.cmake)
 
 if(ANDROID)
-  link_directories(${SE_NDK_LIBDIR})
+  link_directories(${SE_NDK_LIBDIRS})
 endif()
 
 # add_subdirectory, ordered by dependency (dependencies first so CMake targets

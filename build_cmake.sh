@@ -59,5 +59,17 @@ echo "==> strip .so"
 STRIP="${STRIP:-$TOOLCHAIN/bin/llvm-strip}"
 find "$INSTALL_ROOT" -type f -name '*.so' -exec "$STRIP" --strip-unneeded {} +
 
+echo "==> copy prebuilt android libs (SDL3, dxvk_d3d9)"
+# The source-engine-libs submodule does not ship libSDL3.so / libdxvk_d3d9.so;
+# keep a tracked copy under prebuilt/android/aarch64 and stage it next to the
+# freshly built libs so the release package is self-contained.
+PREBUILT_DIR="$ROOT/prebuilt/android/aarch64"
+if [ -d "$PREBUILT_DIR" ]; then
+	for _lib in "$PREBUILT_DIR"/*.so; do
+		[ -f "$_lib" ] || continue
+		cp -p "$_lib" "$LIB_DIR/$(basename "$_lib")"
+	done
+fi
+
 echo "==> done. libs in $LIB_DIR"
 ls -la "$LIB_DIR" | head -40
