@@ -1,0 +1,16 @@
+diff --git a/include/native/windows/windows_base.h b/include/native/windows/windows_base.h
+index c4e625e..326f943 100644
+--- a/include/native/windows/windows_base.h
++++ b/include/native/windows/windows_base.h
+@@ -92,7 +92,11 @@ typedef uint16_t WORD;
+ typedef void* HANDLE;
+ typedef HANDLE HMONITOR;
+ typedef HANDLE HDC;
++// The Source engine already typedef'd HMODULE (tier0/platform.h) before
++// including these headers when building natively, so don't redefine it there.
++#if !defined( DXVK_USE_ENGINE_WINDOWS_TYPES )
+ typedef HANDLE HMODULE;
++#endif
+ typedef HANDLE HWND;
+ typedef HANDLE HKEY;
+ typedef DWORD COLORREF;

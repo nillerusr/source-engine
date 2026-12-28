@@ -59,9 +59,10 @@ set(_map
     ADVAPI32;advapi32
     WS2_32;ws2_32
   )
-  # System libs guaranteed present in the NDK sysroot regardless of our prebuilt
-  # lib dir (the prebuilt .so/.a may not contain every waf store name).
-  set(_sys_always DL M LOG Z RT ANDROID_SUPPORT)
+  # System libs available in the NDK sysroot. bionic has no librt; libz is
+  # part of the NDK sysroot. Prebuilt .a like android_support come from the
+  # lib submodule and are probed below.
+  set(_sys_always dl m log z)
   set(_deps "")
   foreach(_lib IN LISTS LIBS)
     if(TARGET ${_lib})

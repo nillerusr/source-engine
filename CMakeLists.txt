@@ -76,6 +76,7 @@ if(ANDROID)
     curl
     z
     opus
+    log
   )
   # DXVK native include roots
   set(SE_COMMON_INCLUDES ${SE_COMMON_INCLUDES}

@@ -28,6 +28,17 @@ jobs:
           submodules: recursive
           fetch-depth: 0
 
+      - name: Apply dxvk-native header fixes
+        run: |
+          # The dxvk-native submodule is pinned at an upstream commit that does
+          # not guard its HMODULE typedef; the engine's tier0/platform.h
+          # defines HMODULE as uintp, so a clean submodule checkout fails with
+          # "typedef redefinition with different types". Patch it in-place
+          # (idempotent: skip when already applied).
+          if ! grep -q DXVK_USE_ENGINE_WINDOWS_TYPES dxvk-native-1.9.2/include/native/windows/windows_base.h; then
+            git apply --directory=dxvk-native-1.9.2 patches/dxvk-native-1.9.2-windows-types.patch
+          fi
+
       - name: Set up Python 3
         uses: actions/setup-python@v5
         with:
