@@ -36,7 +36,7 @@ jobs:
       - name: Set up Android NDK
         uses: android-actions/setup-android@v3
         with:
-          ndk-version: 29.0.14206865
+          packages: 'ndk;29.0.14206865'
 
       - name: Install CMake
         run: |
@@ -48,7 +48,19 @@ jobs:
 
       - name: Build Android aarch64 (CMake)
         run: |
-          export ANDROID_NDK_HOME="$ANDROID_NDK_HOME"
+          # sdkmanager installs the NDK under $ANDROID_SDK_ROOT/ndk/<version>;
+          # point ANDROID_NDK_HOME at it (setup-android only exports
+          # ANDROID_HOME/ANDROID_SDK_ROOT).
+          NDK_DIR="$(ls -d "$ANDROID_SDK_ROOT"/ndk/29.0.14206865 2>/dev/null | head -1)"
+          if [ -z "$NDK_DIR" ]; then
+            echo "::error::NDK 29.0.14206865 not found under $ANDROID_SDK_ROOT/ndk"
+            ls -la "$ANDROID_SDK_ROOT/ndk" 2>/dev/null || true
+            exit 1
+          fi
+          export ANDROID_NDK_HOME="$NDK_DIR"
+          export ANDROID_NDK="$NDK_DIR"
+          echo "Using NDK: $ANDROID_NDK_HOME"
+
           # CMake build always targets hl2; the game input is kept for
           # compatibility with the previous waf workflow.
           GAME_NAME="${{ github.event.inputs.game }}"
@@ -61,10 +73,10 @@ jobs:
           chmod +x ./cour_cmake.sh ./build_cmake.sh
 
           # Configure (Android arm64, Makefiles + DXVK).
-          ./cour_cmake.sh
+          NDK="$ANDROID_NDK_HOME" ./cour_cmake.sh
 
           # Build + install into android_build/lib/arm64-v8a.
-          JOBS="$(nproc)" ./build_cmake.sh
+          NDK="$ANDROID_NDK_HOME" JOBS="$(nproc)" ./build_cmake.sh
 
       - name: Generate Tag and Package
         id: release_info
