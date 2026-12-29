@@ -492,6 +492,13 @@ int CFuncLadder::UpdateTransmitState()
 }
 #endif
 
+IMPLEMENT_NETWORKCLASS_ALIASED( InfoLadder, DT_InfoLadder );
+
+BEGIN_NETWORK_TABLE( CInfoLadder, DT_InfoLadder )
+END_NETWORK_TABLE()
+
+LINK_ENTITY_TO_CLASS( info_ladder, CInfoLadder );
+
 IMPLEMENT_NETWORKCLASS_ALIASED( InfoLadderDismount, DT_InfoLadderDismount );
 
 BEGIN_NETWORK_TABLE( CInfoLadderDismount, DT_InfoLadderDismount )

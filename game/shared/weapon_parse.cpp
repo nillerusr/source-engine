@@ -10,6 +10,7 @@
 #include "filesystem.h"
 #include "utldict.h"
 #include "ammodef.h"
+#include "weapon_fallback_scripts.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -343,6 +344,19 @@ bool ReadWeaponDataFromFileForSlot( IFileSystem* filesystem, const char *szWeapo
 
 	if ( !pKV )
 	{
+		const char *pszFallbackScript = GetFallbackWeaponScript( szWeaponName );
+		if ( pszFallbackScript )
+		{
+			KeyValues *pFallbackKV = new KeyValues( "WeaponData" );
+			if ( pFallbackKV->LoadFromBuffer( sz, pszFallbackScript, filesystem, "GAME" ) )
+			{
+				pFileInfo->Parse( pFallbackKV, szWeaponName );
+				pFallbackKV->deleteThis();
+				return true;
+			}
+			pFallbackKV->deleteThis();
+		}
+
 		InitializeFallbackWeaponInfo( pFileInfo, szWeaponName );
 		return false;
 	}

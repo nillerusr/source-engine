@@ -13,7 +13,16 @@
 #if defined( CLIENT_DLL )
 #define CFuncLadder C_FuncLadder
 #define CInfoLadderDismount C_InfoLadderDismount
+#define CInfoLadder C_InfoLadder
 #endif
+
+// Marker emitted by vbsp for func_ladder brushes (mins/maxs and origin).
+class CInfoLadder : public CBaseEntity
+{
+public:
+	DECLARE_CLASS( CInfoLadder, CBaseEntity );
+	DECLARE_NETWORKCLASS();
+};
 
 class CInfoLadderDismount : public CBaseEntity
 {

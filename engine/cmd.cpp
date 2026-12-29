@@ -659,6 +659,15 @@ void Cmd_Exec_f( const CCommand &args )
 		if ( Q_strlen( com_token ) <= 0 )
 			break;
 
+		// Some newer config files (e.g. the 20th Anniversary skill.cfg) use
+		// '#' for comments. Skip comment-only lines instead of dispatching
+		// them as console commands.
+		const char *pszLine = com_token;
+		while ( *pszLine == ' ' || *pszLine == '\t' || *pszLine == '\r' || *pszLine == '\n' )
+			++pszLine;
+		if ( *pszLine == '#' || *pszLine == '\0' )
+			continue;
+
 		Cbuf_InsertText( com_token );
 
 		// Execute all commands provoked by the current line read from the file

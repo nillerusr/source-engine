@@ -8,6 +8,7 @@ set(_SE_MOD_SOURCES
     BlurFilterX.cpp
     BlurFilterY.cpp
     BufferClearObeyStencil_dx9.cpp
+    DebugDrawEnvmapMask.cpp
     DebugTextureView.cpp
     DecalBaseTimesLightmapAlphaBlendSelfIllum_dx9.cpp
     DecalModulate_dx9.cpp
@@ -30,7 +31,10 @@ set(_SE_MOD_SOURCES
     colorcorrection.cpp
     compositor.cpp
     core_dx9.cpp
+    debugdepth.cpp
+    debugluxel.cpp
     debugmrttexture.cpp
+    debugnormalmap.cpp
     depthwrite.cpp
     downsample_nohdr.cpp
     emissive_scroll_blended_pass_helper.cpp
@@ -40,6 +44,7 @@ set(_SE_MOD_SOURCES
     eyeglint_dx9.cpp
     eyes_dx8_dx9_helper.cpp
     eyes_dx9.cpp
+    fillrate.cpp
     filmdust_dx8_dx9.cpp
     filmgrain_dx8_dx9.cpp
     flesh_interior_blended_pass_helper.cpp

@@ -47,6 +47,7 @@ typedef int SOCKET;
 #include "filesystem.h"
 #include "convar.h"
 #include "materialsystem/shader_vcs_version.h"
+#include "shadercompat.h"
 #include "tier1/lzmaDecoder.h"
 #include "tier1/utlmap.h"
 
@@ -504,6 +505,7 @@ struct ShaderFileCache_t
 	CUtlSymbol			m_Filename;
 	ShaderHeader_t		m_Header;
 	bool				m_bVertexShader;
+	const ShaderDynamicComboCompat_t *m_pDynamicComboCompat;
 
 	// valid for diff version only - contains the microcode used as the reference for diff algorithm
 	CUtlBuffer			m_ReferenceCombo;
@@ -516,6 +518,7 @@ struct ShaderFileCache_t
 	{
 		// invalid until version established
 		m_Header.m_nVersion = 0;
+		m_pDynamicComboCompat = NULL;
 	}
 
 	bool IsValid() const
@@ -616,6 +619,7 @@ private:
 		DWORD					m_Flags;
 		int						m_nRefCount;
 		uintp			m_hShaderFileCache;
+		const ShaderDynamicComboCompat_t *m_pDynamicComboCompat;
 
 		// for queued loading, bias an aligned optimal buffer forward to correct location
 		int						m_nDataOffset;
@@ -630,6 +634,7 @@ private:
 			m_ShaderStaticCombos.m_nCount = 0;
 			m_ShaderStaticCombos.m_pHardwareShaders = 0;
 			m_ShaderStaticCombos.m_pCreationData = 0;
+			m_pDynamicComboCompat = NULL;
 			m_pComboDictionary = NULL;
 		}
 		void IncRefCount()
@@ -691,6 +696,11 @@ private:
 
 	// The low-level dx call to set the pixel shader state
 	void					SetPixelShaderState( HardwareShader_t shader, DataCacheHandle_t hCachedShader = DC_INVALID_HANDLE );
+
+	// Maps a shader's legacy dynamic combo index to the loaded VCS layout.
+	int						MapDynamicComboIndex( const ShaderLookup_t &lookup, int nDynamicIndex ) const;
+	// Returns the base full-combo index used by the loaded VCS file.
+	int						GetFullStaticComboBase( const ShaderLookup_t &lookup, const ShaderHeader_t &header ) const;
 
 	// Destroys all shaders
 	void					DestroyAllShaders();
@@ -2054,6 +2064,30 @@ bool CShaderManager::LoadAndCreateShaders_Dynamic( ShaderLookup_t &lookup, bool 
 #endif
 
 //-----------------------------------------------------------------------------
+// Maps legacy dynamic combo indices to the loaded VCS combo layout.
+//-----------------------------------------------------------------------------
+int CShaderManager::MapDynamicComboIndex( const ShaderLookup_t &lookup, int nDynamicIndex ) const
+{
+	const ShaderDynamicComboCompat_t *pCompat = lookup.m_pDynamicComboCompat;
+	if ( pCompat && nDynamicIndex >= 0 && nDynamicIndex < pCompat->m_nLegacyDynamicCombos )
+	{
+		return pCompat->m_pLegacyToModern[nDynamicIndex];
+	}
+	return nDynamicIndex;
+}
+
+int CShaderManager::GetFullStaticComboBase( const ShaderLookup_t &lookup, const ShaderHeader_t &header ) const
+{
+	const ShaderDynamicComboCompat_t *pCompat = lookup.m_pDynamicComboCompat;
+	if ( pCompat )
+	{
+		int nStaticComboID = lookup.m_nStaticIndex / pCompat->m_nLegacyDynamicCombos;
+		return nStaticComboID * header.m_nDynamicCombos;
+	}
+	return lookup.m_nStaticIndex;
+}
+
+//-----------------------------------------------------------------------------
 // Open the shader file, optionally gets the header
 //-----------------------------------------------------------------------------
 FileHandle_t CShaderManager::OpenFileAndLoadHeader( const char *pFileName, ShaderHeader_t *pHeader )
@@ -2345,8 +2379,22 @@ bool CShaderManager::CreateDynamicCombos_Ver5( void *pContext, uint8 *pComboBuff
 			HardwareShader_t hardwareShader = INVALID_HARDWARE_SHADER;
 
 			int iIndex = nCombo_ID;
-			if ( iIndex >= pLookup->m_nStaticIndex )
-				iIndex -= pLookup->m_nStaticIndex;			// ver5 stores combos as full combo, ver6 as dynamic combo # only
+			if ( pFileCache->m_Header.m_nVersion < 6 )
+			{
+				// ver5 stores combos as full combo, ver6 as dynamic combo # only
+				int nFullStaticComboBase = GetFullStaticComboBase( *pLookup, pFileCache->m_Header );
+				if ( iIndex >= nFullStaticComboBase )
+				{
+					iIndex -= nFullStaticComboBase;
+				}
+			}
+			if ( iIndex < 0 || iIndex >= pLookup->m_ShaderStaticCombos.m_nCount )
+			{
+				Warning( "Shader '%s' - combo %d out of range (count=%d)\n",
+					m_ShaderSymbolTable.String( pLookup->m_Name ), iIndex, pLookup->m_ShaderStaticCombos.m_nCount );
+				pReadPtr += nShaderSize;
+				continue;
+			}
 			if ( IsPC() && m_bCreateShadersOnDemand )
 			{
 				// cache the code off for later
@@ -2581,6 +2629,16 @@ bool CShaderManager::LoadAndCreateShaders( ShaderLookup_t &lookup, bool bVertexS
 
 		lookup.m_Flags = pHeader->m_nFlags;
 
+		// The 20th Anniversary VCS files use updated dynamic combo layouts for
+		// some shaders while the compiled stdshader combo tables remain legacy.
+		pFileCache->m_pDynamicComboCompat = FindShaderDynamicComboCompat( pName );
+		if ( pFileCache->m_pDynamicComboCompat &&
+			 ( pFileCache->m_pDynamicComboCompat->m_nLegacyDynamicCombos == pFileCache->m_pDynamicComboCompat->m_nModernDynamicCombos ||
+			   pHeader->m_nDynamicCombos != (uint32)pFileCache->m_pDynamicComboCompat->m_nModernDynamicCombos ) )
+		{
+			pFileCache->m_pDynamicComboCompat = NULL;
+		}
+
 		pFileCache->m_Name = lookup.m_Name;
 		pFileCache->m_Filename = m_ShaderSymbolTable.AddString( filename );
 		pFileCache->m_bVertexShader = bVertexShader;
@@ -2617,6 +2675,7 @@ bool CShaderManager::LoadAndCreateShaders( ShaderLookup_t &lookup, bool bVertexS
 
 	// FIXME: should make lookup and ShaderStaticCombos_t are pool allocated.
 	int i;
+	lookup.m_pDynamicComboCompat = pFileCache->m_pDynamicComboCompat;
 	lookup.m_ShaderStaticCombos.m_nCount = pHeader->m_nDynamicCombos;
 	lookup.m_ShaderStaticCombos.m_pHardwareShaders = new HardwareShader_t[pHeader->m_nDynamicCombos];
 	if ( IsPC() && m_bCreateShadersOnDemand )
@@ -2637,7 +2696,8 @@ bool CShaderManager::LoadAndCreateShaders( ShaderLookup_t &lookup, bool bVertexS
 
 		// read in shader's dynamic combos directory
 		lookup.m_pComboDictionary = new ShaderDictionaryEntry_t[pHeader->m_nDynamicCombos];
-		g_pFullFileSystem->Seek( hFile, nDictionaryOffset + lookup.m_nStaticIndex * sizeof( ShaderDictionaryEntry_t ), FILESYSTEM_SEEK_HEAD );
+		int nFullStaticComboBase = GetFullStaticComboBase( lookup, *pHeader );
+		g_pFullFileSystem->Seek( hFile, nDictionaryOffset + nFullStaticComboBase * sizeof( ShaderDictionaryEntry_t ), FILESYSTEM_SEEK_HEAD );
 		g_pFullFileSystem->Read( lookup.m_pComboDictionary, pHeader->m_nDynamicCombos * sizeof( ShaderDictionaryEntry_t ), hFile );
 
 		// want single read of all this shader's dynamic combos into a target buffer
@@ -2668,7 +2728,10 @@ bool CShaderManager::LoadAndCreateShaders( ShaderLookup_t &lookup, bool bVertexS
 	}
 	else
 	{
-		int nStaticComboIdx = pFileCache->FindCombo( lookup.m_nStaticIndex / pFileCache->m_Header.m_nDynamicCombos );
+		int nStaticComboID = lookup.m_pDynamicComboCompat ?
+			( lookup.m_nStaticIndex / lookup.m_pDynamicComboCompat->m_nLegacyDynamicCombos ) :
+			( lookup.m_nStaticIndex / pFileCache->m_Header.m_nDynamicCombos );
+		int nStaticComboIdx = pFileCache->FindCombo( nStaticComboID );
 		if ( nStaticComboIdx == -1 )
 		{
 			g_pFullFileSystem->Close( hFile );
@@ -3311,6 +3374,7 @@ void CShaderManager::SetVertexShader( VertexShader_t shader )
 	}
 
 	ShaderLookup_t &vshLookup = m_VertexShaderDict[shader];
+	vshIndex = MapDynamicComboIndex( vshLookup, vshIndex );
 //	Warning( "vsh: %s static: %d dynamic: %d\n", m_ShaderSymbolTable.String( vshLookup.m_Name ),
 //		vshLookup.m_nStaticIndex, m_nVertexShaderIndex );
 
@@ -3414,6 +3478,7 @@ void CShaderManager::SetPixelShader( PixelShader_t shader )
 	int pshIndex = m_nPixelShaderIndex;
 	Assert( pshIndex >= 0 );
 	ShaderLookup_t &pshLookup = m_PixelShaderDict[shader];
+	pshIndex = MapDynamicComboIndex( pshLookup, pshIndex );
 //	Warning( "psh: %s static: %d dynamic: %d\n", m_ShaderSymbolTable.String( pshLookup.m_Name ),
 //		pshLookup.m_nStaticIndex, m_nPixelShaderIndex );
 
